@@ -67,6 +67,8 @@ Four data outputs from the controller, each feeding one quadrant. Power is deliv
    OUT4: RIGHT DRAPE  = right lower front edge string -> right outer side seam string                              (~20 px)
 ```
 
+**The build does not follow this output plan.** As built: output 1 is lapel one then its string, output 2 is lapel two then its string, output 3 is the collar strip, output 4 is the two shoulders. The table in the README and the top of `firmware/cape-midi/src/Cape.h` are the current record.
+
 Each output is a 3-pin cable (5V, GND, DATA) from the pouch up to a connector at the shoulder (front quadrants) or waist (drape quadrants), matching the connector points already in the brief. Inside a quadrant the segments chain with short jumpers.
 
 Why four and not six: the ESP32-S3 has four hardware-timed (RMT) transmit channels, which is the guaranteed-safe number for WLED. WLED can drive more outputs on the S3 via its parallel I2S mode; if that works on your board, split the collar halves onto their own outputs for a six-way star. Four is the baseline and the quad 74AHCT125 matches it exactly.

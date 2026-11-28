@@ -37,6 +37,16 @@ lights on a stand-in cape, following the keyboard: https://youtu.be/IYe8foX2Wks
 - **Brightness is kept low on purpose.** The cape is for a dark stage, and the
   firmware has a hard ceiling (`MAX_BRIGHTNESS` in `Cape.h`).
 
+Which output drives which lights (the outputs are numbered on the board, and
+the same list is at the top of `Cape.h`):
+
+| Output | ESP32 pin | Lights |
+|---|---|---|
+| 1 | GPIO 4 | Lapel one (96 LEDs), then its string (50 lights) |
+| 2 | GPIO 5 | Lapel two (96 LEDs), then its string (50 lights) |
+| 3 | GPIO 6 | The collar strip |
+| 4 | GPIO 7 | Shoulder one (24 LEDs), then shoulder two (24 LEDs) |
+
 What the lights do when you play:
 
 | You do | The cape shows |
