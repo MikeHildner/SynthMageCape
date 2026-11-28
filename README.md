@@ -42,8 +42,8 @@ the same list is at the top of `Cape.h`):
 
 | Output | ESP32 pin | Lights |
 |---|---|---|
-| 1 | GPIO 4 | Lapel one (96 LEDs), then its string (50 lights) |
-| 2 | GPIO 5 | Lapel two (96 LEDs), then its string (50 lights) |
+| 1 | GPIO 4 | Lapel one, on the wearer's left (96 LEDs), then its string (50 lights) |
+| 2 | GPIO 5 | Lapel two, on the wearer's right (96 LEDs), then its string (50 lights) |
 | 3 | GPIO 6 | The collar strip |
 | 4 | GPIO 7 | Shoulder one (24 LEDs), then shoulder two (24 LEDs) |
 
