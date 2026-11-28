@@ -21,6 +21,9 @@
 // "fitplate" the thin test plate for board positions
 part  = "all";
 board = "perfboard";   // "perfboard" (board four) or "printed" (OSH Park board)
+// The "printed" setting only changes the board's size and holes; its cables
+// would not line up with the slots. The printed board has a box of its own,
+// laid out for its terminals: controller-box-2.scad.
 
 // ---------------------------------------------------------------- the boards
 // Shifter board: length, width, mounting-hole spacing and hole diameter.
