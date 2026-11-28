@@ -131,7 +131,7 @@ Rules of thumb for everything that plugs or is sewn in:
 - **The control box may get slightly smaller or change shape once.** The present box is a first version. I will tell you before the pouch is cut if it changes.
 - **Microphone: probably not needed.** The control box can carry a small microphone that listens to the band. It would need the pouch's outer face to stay uncovered, with a mesh window. Now that the lights follow the keyboard directly, Mike doubts the microphone is worth having. Please tell me whether an exposed pouch face is easy or awkward for you. If it is awkward, the microphone goes and the pouch can be completely hidden.
 - **No metal around the pouch.** The control box talks to the keyboard by radio (Bluetooth). Metallic fabric, foil lining, or a metal plate over the pouch would block it. Ordinary fabric, foam, and plastic are fine.
-- Three small buttons and a power switch sit on the pouch flap, on wires about 40 cm long. Mike must be able to reach them without help while wearing the cape. The power switch is the real off switch for everything.
+- Three small buttons and a power switch sit on the pouch flap, where Mike can reach them without help while wearing the cape. As built, their wires reach about 20 cm from the control box. If the pouch needs more, tell me and I will lengthen them. The power switch is the real off switch for everything.
 - Four cables leave the pouch: two to the lapel bottoms, and two up the front edge on the pouch side, to the collar and to the shoulder. Only the cable for the far lapel goes around Mike's back along the belt.
 
 ## Cleaning and access

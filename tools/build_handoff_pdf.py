@@ -42,7 +42,7 @@ IMG_VIDEO = DOCS / "renders" / "video-thumbnail.png"
 VIDEO_URL = "https://youtu.be/IYe8foX2Wks"
 PRIVATE = DOCS / "to-send"            # ignored by git
 CONTACT = PRIVATE / "contact.txt"
-VERSION = "27 November 2026"
+VERSION = "28 November 2026"
 
 PAGE_W, PAGE_H = letter
 MARGIN = 0.8 * inch
