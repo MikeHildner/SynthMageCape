@@ -4,7 +4,7 @@
 // Three printed pieces:
 //   main plate   - the front, with the rocker hole and half of each button hole
 //   button strip - the rest of the front, with the other half of each button hole
-//   shell        - the back and the four walls, with the wire exit
+//   shell        - the back and the four walls, with the wire exits
 //
 // The front is split along the middle of the buttons because the buttons are
 // wired into one harness and cannot be threaded through closed holes. The
@@ -19,7 +19,19 @@
 //
 // Sizes proven on the test piece (control-pod-fit.scad), 28 Nov 2026:
 // button hole 12.0, rocker hole 20.9 with a notch, in a 3 mm panel,
-// buttons 24 mm apart. NOT yet proven: the shell depth (inner_d).
+// buttons 24 mm apart. The front was printed and fitted on 29 Nov.
+//
+// The wires leave straight out of the back, because the rocker's leads are
+// too stiff to turn inside the pod. Measured 29 Nov: the rocker with its
+// connectors on is 40 mm from the underside of its rim, a button 35 mm from
+// the underside of its lip to the end of the stiff heat-shrink.
+//   Button wires: a hole in the back joined to a slit that runs up the far
+//   long wall to the rim, so the shell goes on sideways over wires whose far
+//   ends stay connected.
+//   Rocker leads: a plain hole in the back. Their connectors pull off the
+//   rocker and are fed through one at a time. (The fuse holder and the joints
+//   on those leads would not pass a slit.)
+// NOT yet proven: the shell (depth, exits, screw posts).
 //
 // All sizes are millimetres. X runs along the pod, Y across it; Y = 0 is the
 // outer face of the long wall nearest the buttons. Z = 0 is the back.
@@ -39,7 +51,7 @@ button_pitch = 24;
 plate_t  = 3;      // front thickness: what the rocker grips
 wall     = 2.4;
 floor_t  = 2;
-inner_d  = 36;     // clear depth behind the front. To be set from a measurement.
+inner_d  = 38;     // clear depth behind the front: the rocker needs 37
 in_l     = 109;    // inside length
 in_w     = 27;     // inside width
 corner_r = 3;
@@ -54,9 +66,10 @@ pilot_d     = 2.8;     // M3 screw cuts its own thread
 pilot_depth = 9;
 screw_d     = 3.4;     // clearance hole in the front
 
-exit_w     = 7;        // wire exit, a slot in the far long wall
-exit_depth = 10;
-exit_x     = 36;
+rocker_exit_d = 16;    // hole in the back behind the rocker, for its two leads
+button_exit_d = 9;     // hole in the back behind button two, for the six button wires
+button_exit_y = 13;
+button_slit   = 4;     // slit from that hole out through the far long wall
 
 seam_gap = 0.3;        // between the two front pieces
 
@@ -169,8 +182,12 @@ module shell() {
         }
         for (b = bosses)
             translate([b[0], b[1], shell_h - pilot_depth]) cylinder(d = pilot_d, h = pilot_depth + 1);
-        translate([exit_x - exit_w/2, ext_w - wall - 1, shell_h - exit_depth])
-            cube([exit_w, wall + 2, exit_depth + 1]);
+        // rocker leads: a hole in the back
+        translate([rocker_x, rocker_y, -1]) cylinder(d = rocker_exit_d, h = floor_t + 2);
+        // button wires: hole in the back, slit out through the far long wall
+        translate([button_x(1), button_exit_y, -1]) cylinder(d = button_exit_d, h = floor_t + 2);
+        translate([button_x(1) - button_slit/2, button_exit_y, -1])
+            cube([button_slit, ext_w - button_exit_y + 1, shell_h + 2]);
     }
 }
 
@@ -180,11 +197,13 @@ module ghosts() {
     z = shell_h + plate_t;
     color("dimgray") translate([rocker_x, rocker_y, 0]) {
         translate([0, 0, z]) cylinder(d = rocker_rim, h = 2);
-        translate([0, 0, z - 14]) cylinder(d = 19.5, h = 14);
+        translate([0, 0, z - 16]) cylinder(d = 19.5, h = 16);
+        for (dy = [-4.5, 4.5]) translate([-3.5, dy - 2.5, z - 40]) cube([7, 5, 27]);
     }
     color("silver") for (i = [0 : 2]) translate([button_x(i), button_y, 0]) {
         translate([0, 0, z]) cylinder(d = button_head, h = 2);
         translate([0, 0, z - 14.3]) cylinder(d = 11.7, h = 14.3);
+        translate([0, 0, z - 35]) cylinder(d = 6, h = 21);
         translate([0, 0, shell_h - 3]) cylinder(d = 16.2, h = 3, $fn = 6);
     }
 }
