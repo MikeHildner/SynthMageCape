@@ -14,6 +14,7 @@ import re
 import sys
 from pathlib import Path
 
+from reportlab.graphics.barcode.qr import QrCodeWidget
 from reportlab.graphics.shapes import Circle, Drawing, Group, Line, Polygon, PolyLine, Rect, String
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER
@@ -42,7 +43,7 @@ IMG_VIDEO = DOCS / "renders" / "video-thumbnail.png"
 VIDEO_URL = "https://youtu.be/IYe8foX2Wks"
 PRIVATE = DOCS / "to-send"            # ignored by git
 CONTACT = PRIVATE / "contact.txt"
-VERSION = "28 November 2026"
+VERSION = "29 November 2026"
 
 PAGE_W, PAGE_H = letter
 MARGIN = 0.8 * inch
@@ -316,8 +317,17 @@ class LinkedImage(Image):
         self.canv.linkURL(self.url, (0, 0, self.drawWidth, self.drawHeight), relative=1)
 
 
+def qr_code(url: str, size: float) -> Drawing:
+    """A QR code for a web address, `size` points square, so a printed copy still leads there."""
+    code = QrCodeWidget(url, barLevel="M")
+    x0, y0, x1, y1 = code.getBounds()
+    drawing = Drawing(size, size, transform=[size / (x1 - x0), 0, 0, size / (y1 - y0), 0, 0])
+    drawing.add(code)
+    return drawing
+
+
 def video_block():
-    """The thumbnail of the demonstration video beside its link."""
+    """The thumbnail of the demonstration video beside its link, and a QR code for a printed copy."""
     thumb = LinkedImage(str(IMG_VIDEO), VIDEO_URL)
     thumb_w = 2.2 * inch
     thumb.drawHeight = thumb.imageHeight * thumb_w / thumb.imageWidth
@@ -332,12 +342,16 @@ def video_block():
         # Not underlined: an underline can hide underscores in an address.
         Paragraph(f"<a href='{VIDEO_URL}' color='#1a55aa'>{VIDEO_URL}</a>", BODY),
     ]
-    t = Table([[thumb, text]], colWidths=[thumb_w + 0.25 * inch, CONTENT_W - thumb_w - 0.25 * inch])
+    qr_w = 1.15 * inch
+    qr = [qr_code(VIDEO_URL, qr_w), Paragraph("On paper: scan for the video", CAPTION)]
+    t = Table([[thumb, text, qr]],
+              colWidths=[thumb_w + 0.25 * inch, CONTENT_W - thumb_w - qr_w - 0.5 * inch, qr_w + 0.25 * inch])
     t.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("LEFTPADDING", (0, 0), (-1, -1), 0),
         ("RIGHTPADDING", (0, 0), (-1, -1), 0),
         ("TOPPADDING", (0, 0), (-1, -1), 0),
+        ("LEFTPADDING", (2, 0), (2, 0), 0.25 * inch),
     ]))
     return t
 
