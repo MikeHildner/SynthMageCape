@@ -31,7 +31,12 @@
 //   Rocker leads: a plain hole in the back. Their connectors pull off the
 //   rocker and are fed through one at a time. (The fuse holder and the joints
 //   on those leads would not pass a slit.)
-// NOT yet proven: the shell (depth, exits, screw posts).
+// The shell was printed and the pod assembled on 29 Nov 2026: buttons and
+// rocker in, front screwed down, and the cape works through it.
+//
+// The front pieces have no feature that tells their two faces apart. The face
+// that was up on the printer is the front. Put the parts in from the other
+// face and the front is a mirror image of what the shell expects.
 //
 // All sizes are millimetres. X runs along the pod, Y across it; Y = 0 is the
 // outer face of the long wall nearest the buttons. Z = 0 is the back.
