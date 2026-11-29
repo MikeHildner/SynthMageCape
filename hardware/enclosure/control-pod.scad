@@ -10,6 +10,10 @@
 // wired into one harness and cannot be threaded through closed holes. The
 // buttons' own nuts clamp the two front pieces together.
 //
+// Button order: button one (orange wire, GPIO 9) sits nearest the rocker,
+// then button two (purple, GPIO 10, steps the preset), then button three
+// (grey, GPIO 11) at the far end.
+//
 // Print the two front pieces flat, front face up (as the test piece was), and
 // the shell open side up. No supports. Five M3 x 10 screws hold the front on.
 //
