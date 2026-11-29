@@ -18,6 +18,8 @@
 
 // Brightness ceiling for everything this firmware shows, 0-255.
 // The cape is for a dark stage: less is more. Raise it only on purpose.
+// Button three can dim the cape below this, and bring it back up to it,
+// never above (see capeBrighter).
 const uint8_t MAX_BRIGHTNESS = 32;
 
 // The same electrical limit WLED was given: the whole cape may draw this much.
@@ -93,6 +95,25 @@ const char* capePresetName();
 // Steps to the next preset, round to the first after the last. For a second
 // the lapels show as many white bars as the new preset's number.
 void capeNextPreset();
+
+// Button one: every light off, or back on as it was. Off is dark, not
+// unpowered: the cape stays connected and goes on following what is played,
+// so the lights come back in step. The rocker is still the real off switch.
+// The cape always starts with its lights on.
+void capeLightsToggle();
+bool capeLightsOn();
+
+// Button three: how bright. There are a few levels, the top one being the
+// ceiling above (the list is in Cape.cpp, BRIGHTNESS_LEVELS). Each call moves
+// one level and stops at the end of the list; it never wraps round. For a
+// second the lapels show as many amber bars as the level's number, also when
+// the level was already at the end. The level is remembered when the cape is
+// switched off, and no preset changes it.
+void capeBrighter();
+void capeDimmer();
+uint8_t capeBrightnessLevel();       // 1 for the dimmest
+uint8_t capeBrightnessLevelCount();
+uint8_t capeBrightness();            // what the level comes to, of 255
 
 enum class LinkState { Scanning, Connecting, Connected };
 

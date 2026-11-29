@@ -95,8 +95,41 @@ const Preset PRESETS[] = {
 };
 const uint8_t PRESET_COUNT = sizeof(PRESETS) / sizeof(PRESETS[0]);
 uint8_t presetNow = 0;         // index into PRESETS
-uint32_t presetChosenMs = 0;   // when button two last chose one; 0 for not yet
 Preferences settings;          // the cape's small permanent store: survives power off
+
+// ---- brightness (button three) and lights off (button one)
+//
+// The levels button three steps through, as fractions of the ceiling
+// (MAX_BRIGHTNESS in Cape.h). Each is about 0.7 of the one above it, which
+// makes every step look about the same size. The last one is the ceiling
+// itself, so nothing here can go above it. With a ceiling of 32 they come
+// to 8, 11, 16, 23 and 32 of 255.
+const float BRIGHTNESS_LEVELS[] = {0.25f, 0.35f, 0.5f, 0.71f, 1.0f};
+const uint8_t LEVEL_COUNT = sizeof(BRIGHTNESS_LEVELS) / sizeof(BRIGHTNESS_LEVELS[0]);
+uint8_t levelNow = LEVEL_COUNT - 1;      // index into BRIGHTNESS_LEVELS
+uint8_t brightnessNow = MAX_BRIGHTNESS;  // what levelNow comes to: 1 to MAX_BRIGHTNESS
+bool lightsOn = true;                    // button one; not remembered, the cape starts lit
+
+uint8_t brightnessOfLevel(uint8_t level) {
+  const long value = lroundf(MAX_BRIGHTNESS * BRIGHTNESS_LEVELS[level]);
+  if (value < 1) return 1;
+  return value > MAX_BRIGHTNESS ? MAX_BRIGHTNESS : (uint8_t)value;
+}
+
+// The one place the LEDs are told how bright to be.
+void applyBrightness() { FastLED.setBrightness(lightsOn ? brightnessNow : 0); }
+
+// A button's answer on the lapels (see "the signal on the lapels").
+uint32_t signalStartedMs = 0;  // 0 for none yet
+uint8_t signalBars = 0;
+CRGB signalColour = CRGB::Black;
+
+void startSignal(uint8_t bars, const CRGB& colour) {
+  signalBars = bars;
+  signalColour = colour;
+  signalStartedMs = millis();
+  if (signalStartedMs == 0) signalStartedMs = 1;  // 0 means "none yet"
+}
 float finaleEnergy = 0;        // the Finale preset: how worked up it is, 0..1 (see "the Finale preset")
 
 bool isOrganNote(uint8_t note) { return note >= PRESETS[presetNow].organFromNote; }
@@ -389,7 +422,8 @@ Colour collarNow[COLLAR_HALF] = {};
 bool collarOpen = false;  // collarOnPressure: aftertouch has opened the collar
 
 // Why the collar needs help to fade smoothly. An LED takes whole numbers,
-// 0-255, and the brightness ceiling scales everything down to 0-32. The
+// 0-255, and the brightness ceiling scales everything down to 0-32 (fewer
+// still when button three has dimmed the cape). At the ceiling the
 // collar's glow tops out near 10 of those steps, so a plain fade would come
 // down a staircase of ten visible steps, with each colour channel stepping
 // at a different moment.
@@ -409,14 +443,15 @@ bool collarOpen = false;  // collarOnPressure: aftertouch has opened the collar
 // do not fight.
 //
 // One channel of one pixel: `value` is the wanted level, 0-255 before the
-// ceiling; `threshold` (0..1) decides whether this pixel rounds up.
+// brightness in use (the ceiling, or less if button three has dimmed the
+// cape); `threshold` (0..1) decides whether this pixel rounds up.
 uint8_t ditheredChannel(float value, float threshold) {
-  // The level in the LED's own steps after the ceiling, e.g. 4.25.
-  const float steps = fminf(255.0f, value) * MAX_BRIGHTNESS / 256.0f;
+  // The level in the LED's own steps after the brightness, e.g. 4.25.
+  const float steps = fminf(255.0f, value) * brightnessNow / 256.0f;
   uint16_t whole = (uint16_t)steps;
   if (steps - whole > threshold) whole++;
-  // The smallest value that the ceiling turns into exactly `whole` steps.
-  const uint16_t out = (whole * 256 + MAX_BRIGHTNESS - 1) / MAX_BRIGHTNESS;
+  // The smallest value that the brightness turns into exactly `whole` steps.
+  const uint16_t out = (whole * 256 + brightnessNow - 1) / brightnessNow;
   return out > 255 ? 255 : (uint8_t)out;
 }
 
@@ -1278,25 +1313,41 @@ void drawFinale(uint32_t now) {
   }
 }
 
-// ---- which preset: the signal on the lapels
+// ---- the signal on the lapels: a button's answer
 //
-// Button two just chose a preset. For a little over a second the lapels show
-// as many white bars as the preset's number, counted up from near the hem,
-// on top of whatever else they are showing. The wearer sees the lapels by
-// looking down; the collar would be out of sight.
-const uint32_t PRESET_SIGNAL_MS = 1200;
-const uint8_t PRESET_FIRST_ROW = 6;  // the first bar starts here
-const uint8_t PRESET_BAR_ROWS = 3;   // each bar is this many rows
-const uint8_t PRESET_BAR_STEP = 6;   // from the start of one bar to the start of the next
+// Button two just chose a preset, or button three a brightness level. For a
+// little over a second the lapels show bars counted up from near the hem, on
+// top of whatever else they are showing: white bars, as many as the preset's
+// number, or amber bars, as many as the brightness level's number. The
+// wearer sees the lapels by looking down; the collar would be out of sight.
+// The bars go through the brightness like everything else, so the amber
+// ones also show the level by how bright they are.
+const uint32_t SIGNAL_MS = 1200;
+const uint8_t SIGNAL_FIRST_ROW = 6;  // the first bar starts here
+const uint8_t SIGNAL_BAR_ROWS = 3;   // each bar is this many rows
+const uint8_t SIGNAL_BAR_STEP = 6;   // from the start of one bar to the start of the next
+const CRGB PRESET_SIGNAL_COLOUR = CRGB(70, 70, 70);
+const CRGB BRIGHTNESS_SIGNAL_COLOUR = CRGB(110, 60, 0);
 
-void drawPresetSignal(uint32_t now) {
-  if (presetChosenMs == 0 || now - presetChosenMs >= PRESET_SIGNAL_MS) return;
-  for (uint8_t bar = 0; bar <= presetNow; bar++) {
-    for (uint8_t i = 0; i < PRESET_BAR_ROWS; i++) {
-      const uint8_t row = PRESET_FIRST_ROW + bar * PRESET_BAR_STEP + i;
-      if (row < ROWS) setRow(row, CRGB(70, 70, 70));
+void drawSignal(uint32_t now) {
+  if (signalStartedMs == 0 || now - signalStartedMs >= SIGNAL_MS) return;
+  for (uint8_t bar = 0; bar < signalBars; bar++) {
+    for (uint8_t i = 0; i < SIGNAL_BAR_ROWS; i++) {
+      const uint8_t row = SIGNAL_FIRST_ROW + bar * SIGNAL_BAR_STEP + i;
+      if (row < ROWS) setRow(row, signalColour);
     }
   }
+}
+
+// Moves to a brightness level, remembers it, and shows it on the lapels.
+void chooseLevel(uint8_t level) {
+  if (level != levelNow) {
+    levelNow = level;
+    brightnessNow = brightnessOfLevel(levelNow);
+    settings.putUChar("level", levelNow);
+    applyBrightness();
+  }
+  startSignal(levelNow + 1, BRIGHTNESS_SIGNAL_COLOUR);
 }
 
 }  // namespace
@@ -1308,15 +1359,32 @@ const char* capePresetName() { return PRESETS[presetNow].name; }
 void capeNextPreset() {
   presetNow = (presetNow + 1) % PRESET_COUNT;
   settings.putUChar("preset", presetNow);
-  presetChosenMs = millis();
-  if (presetChosenMs == 0) presetChosenMs = 1;  // 0 means "not yet"
+  startSignal(presetNow + 1, PRESET_SIGNAL_COLOUR);
 }
+
+void capeLightsToggle() {
+  lightsOn = !lightsOn;
+  applyBrightness();
+}
+
+bool capeLightsOn() { return lightsOn; }
+
+void capeBrighter() { chooseLevel(levelNow + 1 < LEVEL_COUNT ? levelNow + 1 : levelNow); }
+void capeDimmer() { chooseLevel(levelNow > 0 ? levelNow - 1 : 0); }
+uint8_t capeBrightnessLevel() { return levelNow + 1; }
+uint8_t capeBrightnessLevelCount() { return LEVEL_COUNT; }
+uint8_t capeBrightness() { return brightnessNow; }
 
 void capeBegin() {
   // The preset in use when the cape was last switched off.
   settings.begin("cape", false);
   presetNow = settings.getUChar("preset", 0);
   if (presetNow >= PRESET_COUNT) presetNow = 0;
+  // The brightness level in use then. A cape that has never been dimmed
+  // starts at the ceiling.
+  levelNow = settings.getUChar("level", LEVEL_COUNT - 1);
+  if (levelNow >= LEVEL_COUNT) levelNow = LEVEL_COUNT - 1;
+  brightnessNow = brightnessOfLevel(levelNow);
 
   FastLED.addLeds<WS2812B, LAPEL_ONE_PIN, GRB>(lapelOne, LAPEL_CHAIN_PIXELS);
   FastLED.addLeds<WS2812B, LAPEL_TWO_PIN, GRB>(lapelTwo, LAPEL_CHAIN_PIXELS);
@@ -1327,8 +1395,9 @@ void capeBegin() {
   // at 100 frames a second or more, and the cape ran just under that until
   // 19 Nov. Switching it off keeps them looking as they did.
   FastLED.setDither(DISABLE_DITHER);
-  // The two limits. Everything drawn goes through both.
-  FastLED.setBrightness(MAX_BRIGHTNESS);
+  // The two limits. Everything drawn goes through both. The brightness is
+  // the level button three last chose, at most the ceiling.
+  applyBrightness();
   FastLED.setMaxPowerInVoltsAndMilliamps(5, MAX_MILLIAMPS);
   // One black frame to everything plugged into output 3, then only the
   // collar's own pixels from here on. The pixels beyond keep that black.
@@ -1491,7 +1560,7 @@ void capeShow(LinkState state) {
     }
   }
 
-  drawPresetSignal(now);
+  drawSignal(now);
   FastLED.show();
 
   framesThisSecond++;

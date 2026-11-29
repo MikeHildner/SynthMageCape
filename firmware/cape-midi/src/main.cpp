@@ -39,6 +39,10 @@
 //     and swirling
 //     white bars on the lapels  button two just chose a preset: as many
 //                               bars as its number, for a second
+//     amber bars on the lapels  button three just set the brightness: as
+//                               many bars as the level, for a second
+//     everything dark           button one switched the lights off; press
+//                               it again and they are back
 #include <Arduino.h>
 #include <NimBLEDevice.h>
 
@@ -286,21 +290,96 @@ const char* linkStatusText() {
 //
 // Three momentary buttons are wired to GPIO 9, 10 and 11. Each connects its
 // pin to ground while pressed; the chip's own pull-up holds the pin high
-// otherwise. So far only button two is read: a press chooses the next preset.
+// otherwise.
+//     button one    a press switches every light off, or back on
+//     button two    a press chooses the next preset
+//     button three  a short press makes the cape one level brighter (never
+//                   above the ceiling); holding it dims the cape, one level
+//                   every BUTTON_HOLD_MS for as long as it is held
+// While the lights are off, buttons two and three do nothing: there would be
+// nothing to show what they had done.
+const uint8_t LIGHTS_BUTTON_PIN = 9;
 const uint8_t PRESET_BUTTON_PIN = 10;
+const uint8_t BRIGHTNESS_BUTTON_PIN = 11;
 const uint32_t BUTTON_SETTLE_MS = 40;  // a contact bounces for a few ms as it closes; wait that out
+const uint32_t BUTTON_HOLD_MS = 600;   // button three: held this long it dims, and again every this long
+
+struct Button {
+  uint8_t pin;
+  bool seen;           // false until the pin has been read once
+  bool down;
+  uint32_t changedMs;  // when `down` last changed
+};
+Button lightsButton = {LIGHTS_BUTTON_PIN, false, false, 0};
+Button presetButton = {PRESET_BUTTON_PIN, false, false, 0};
+Button brightnessButton = {BRIGHTNESS_BUTTON_PIN, false, false, 0};
+
+enum class ButtonChange { None, Pressed, Released };
+
+ButtonChange readButton(Button& button, uint32_t now) {
+  const bool down = digitalRead(button.pin) == LOW;
+  if (!button.seen) {
+    // The first look. A button that is already down when the cape starts
+    // (jammed, as button one was on 29 Nov) is not a press.
+    button.seen = true;
+    button.down = down;
+    button.changedMs = now;
+    return ButtonChange::None;
+  }
+  if (down == button.down || now - button.changedMs < BUTTON_SETTLE_MS) return ButtonChange::None;
+  button.down = down;
+  button.changedMs = now;
+  return down ? ButtonChange::Pressed : ButtonChange::Released;
+}
+
+void sayBrightness() {
+  say("Button three: brightness level %u of %u (%u of 255)\n", capeBrightnessLevel(), capeBrightnessLevelCount(),
+      capeBrightness());
+}
 
 void readButtons() {
-  static bool wasDown = false;
-  static uint32_t changedMs = 0;
-  const bool down = digitalRead(PRESET_BUTTON_PIN) == LOW;
   const uint32_t now = millis();
-  if (down == wasDown || now - changedMs < BUTTON_SETTLE_MS) return;
-  wasDown = down;
-  changedMs = now;
-  if (!down) return;  // act on the press, not the release
-  capeNextPreset();
-  say("Button two: preset %u of %u, %s\n", capePresetNumber(), capePresetCount(), capePresetName());
+
+  if (readButton(lightsButton, now) == ButtonChange::Pressed) {
+    capeLightsToggle();
+    say("Button one: lights %s\n", capeLightsOn() ? "on" : "off");
+  }
+
+  if (readButton(presetButton, now) == ButtonChange::Pressed) {
+    if (capeLightsOn()) {
+      capeNextPreset();
+      say("Button two: preset %u of %u, %s\n", capePresetNumber(), capePresetCount(), capePresetName());
+    } else {
+      say("Button two: nothing done, the lights are off\n");
+    }
+  }
+
+  // Button three does two things, so it cannot act the moment it goes down:
+  // a short press acts when it comes up again, a hold acts while it is down.
+  static bool pressing = false;  // a press seen going down, and not yet up
+  static bool dimmed = false;    // ...which has been held long enough to dim
+  static uint32_t stepMs = 0;    // when it went down, or last dimmed
+  const ButtonChange change = readButton(brightnessButton, now);
+  if (change == ButtonChange::Pressed) {
+    if (capeLightsOn()) {
+      pressing = true;
+      dimmed = false;
+      stepMs = now;
+    } else {
+      say("Button three: nothing done, the lights are off\n");
+    }
+  } else if (change == ButtonChange::Released) {
+    if (pressing && !dimmed) {
+      capeBrighter();
+      sayBrightness();
+    }
+    pressing = false;
+  } else if (pressing && now - stepMs >= BUTTON_HOLD_MS) {
+    dimmed = true;
+    stepMs = now;
+    capeDimmer();
+    sayBrightness();
+  }
 }
 
 void setup() {
@@ -312,7 +391,9 @@ void setup() {
   say("Synth Mage cape, MIDI firmware. Built %s\n", BUILD_STAMP);
 
   capeBegin();
+  pinMode(LIGHTS_BUTTON_PIN, INPUT_PULLUP);
   pinMode(PRESET_BUTTON_PIN, INPUT_PULLUP);
+  pinMode(BRIGHTNESS_BUTTON_PIN, INPUT_PULLUP);
   say("Preset %u of %u: %s\n", capePresetNumber(), capePresetCount(), capePresetName());
   runParserSelfTest();
   netBegin();
