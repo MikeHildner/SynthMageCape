@@ -16,12 +16,13 @@
 //     brightness     2: the level, from 1 for the      1: the level wanted
 //                    dimmest; then how many levels
 //     lights         1: 1 for on, 0 for off            1: 1 for on, 0 for off
-//     status         4, then text: the version of      (cannot be written)
+//     status         5, then text: the version of      (cannot be written)
 //                    this list (1); the keyboard link
 //                    (0 searching, 1 connecting,
 //                    2 connected); frames a second,
-//                    low byte then high byte; then
-//                    the firmware's build time
+//                    low byte then high byte; 1 if
+//                    the pairing window is open, else
+//                    0; then the firmware's build time
 //
 // A write does what the matching button on the pod does, and no more: the
 // brightness cannot go above the ceiling (Cape.h). The one thing a phone can
@@ -31,10 +32,23 @@
 // The identifiers (UUIDs) are in Remote.cpp. They were made up at random for
 // this project; an app needs the same ones.
 //
-// NOT YET DONE: pairing. For now any phone in range can connect and write.
-// That is for the bench only. The plan: a new phone is accepted only during a
-// short window opened on the cape itself, and writing needs a paired,
-// encrypted connection.
+// Who may write. Any phone in range can connect and read. Writing needs a
+// phone that has been paired with this cape, and the cape pairs only during a
+// one-minute window that is opened on the cape itself: hold buttons one and
+// three together for three seconds (main.cpp). While the window is open the
+// lapels show it (Cape.h). There is no passcode. A paired phone is remembered
+// through power-off and may write whenever it connects, with no gesture.
+//
+// How that works underneath. Bluetooth calls a remembered pairing a "bond".
+// The cape agrees to bond only while the window is open. Outside it a phone
+// can still set up an encrypted connection, but without a bond, and the cape
+// refuses a write from a connection that has no bond. It also hangs up on
+// such a connection at once: a phone does not pair twice on one connection,
+// so it has to connect afresh to pair properly once the window is open.
+// The cape remembers three phones; a fourth pushes out the one paired
+// longest ago.
+//
+// NOT YET DONE: a way to make the cape forget its phones.
 #pragma once
 
 #include <stdint.h>
@@ -51,3 +65,10 @@ void remoteLoop(LinkState keyboardLink);
 
 // How many phones are connected now. For the status page.
 uint8_t remotePhoneCount();
+
+// How many paired phones the cape remembers. For the status page.
+uint8_t remoteRememberedCount();
+
+// Opens the pairing window for a minute. Call from loop().
+void remoteOpenPairing();
+bool remotePairingOpen();

@@ -37,38 +37,119 @@ NimBLECharacteristic* statusValue = nullptr;
 // lights belong to loop(), so the write only leaves a note here, and
 // remoteLoop() acts on it.
 const int NOTHING = -1;
+const int REFUSED = 256;  // a write from a phone that is not paired
 std::atomic<int> askedPreset{NOTHING};
 std::atomic<int> askedLevel{NOTHING};
 std::atomic<int> askedLights{NOTHING};
 std::atomic<int> phones{0};
+std::atomic<int> remembered{0};  // how many phones the cape has a pairing stored for
+std::atomic<bool> pairedPhoneArrived{false};  // a paired phone's connection has just become secure
+std::atomic<bool> unpairedTurnedAway{false};  // a phone paired while the window was shut, and was disconnected
+NimBLEServer* phoneServer = nullptr;
 
+// The pairing window (see Remote.h). Only loop() touches these two.
+const uint32_t PAIRING_WINDOW_MS = 60000;
+bool pairingOpen = false;
+uint32_t pairingOpenedMs = 0;
+
+// Only a phone that has been paired with the cape may write: its connection
+// is encrypted and rests on a remembered pairing (a bond).
+bool mayWrite(const NimBLEConnInfo& info) { return info.isEncrypted() && info.isBonded(); }
+
+// One of these per value a phone can write.
+//
+// A write is taken only from a paired phone (mayWrite). There is one case
+// that needs care. While a phone is pairing, its connection is encrypted a
+// moment before the pairing is finished and remembered, and the phone sends
+// the write that set the pairing off again as soon as the encryption is up.
+// That write arrives in the gap (found 5 Dec: the pairing worked, and the
+// preset it was for was refused). So a write on a connection that is
+// encrypted but not yet remembered is kept back, and decided when that
+// connection's pairing finishes: taken if the cape remembered the phone,
+// refused if not.
+//
+// Everything here runs on the Bluetooth task except asked_, which loop() reads.
 class NoteTheWrite : public NimBLECharacteristicCallbacks {
  public:
   explicit NoteTheWrite(std::atomic<int>& asked) : asked_(asked) {}
 
-  void onWrite(NimBLECharacteristic* characteristic, NimBLEConnInfo&) override {
+  void onWrite(NimBLECharacteristic* characteristic, NimBLEConnInfo& info) override {
     const NimBLEAttValue written = characteristic->getValue();
     // An empty write asks for nothing sensible; 255 is not a valid number
     // for any of the three, so remoteLoop() will put the true value back.
-    asked_ = written.size() >= 1 ? written.data()[0] : 255;
+    const int value = written.size() >= 1 ? written.data()[0] : 255;
+    if (mayWrite(info)) {
+      asked_ = value;
+    } else if (info.isEncrypted()) {
+      keptBack_ = value;
+      keptBackFrom_ = info.getConnHandle();
+    } else {
+      asked_ = REFUSED;  // remoteLoop() says so and puts the true value back
+    }
+  }
+
+  // The pairing on this connection has finished, one way or the other.
+  void pairingFinished(uint16_t connection, bool remembered) {
+    if (keptBack_ == NOTHING || keptBackFrom_ != connection) return;
+    asked_ = remembered ? keptBack_ : REFUSED;
+    keptBack_ = NOTHING;
+  }
+
+  // The connection has gone; so has anything kept back from it.
+  void connectionGone(uint16_t connection) {
+    if (keptBackFrom_ == connection) keptBack_ = NOTHING;
   }
 
  private:
   std::atomic<int>& asked_;
+  int keptBack_ = NOTHING;
+  uint16_t keptBackFrom_ = 0;
 };
 NoteTheWrite presetWritten(askedPreset);
 NoteTheWrite levelWritten(askedLevel);
 NoteTheWrite lightsWritten(askedLights);
+NoteTheWrite* const WRITTEN[] = {&presetWritten, &levelWritten, &lightsWritten};
 
 class PhoneCallbacks : public NimBLEServerCallbacks {
   void onConnect(NimBLEServer*, NimBLEConnInfo& info) override {
     phones = phones + 1;
-    say("A phone connected to the cape's own service. Connection interval %.2f ms.\n", info.getConnInterval() * 1.25);
+    remembered = NimBLEDevice::getNumBonds();
+    // A phone hides its address behind a changing one. If the cape has paired
+    // with it before, the chip works out who it is; if not, it stays a stranger.
+    say("A phone connected to the cape's own service: %s (the cape remembers %d). Connection interval %.2f ms.\n",
+        NimBLEDevice::isBonded(info.getIdAddress()) ? "one the cape remembers" : "not one the cape remembers",
+        (int)remembered, info.getConnInterval() * 1.25);
   }
 
-  void onDisconnect(NimBLEServer*, NimBLEConnInfo&, int reason) override {
+  void onDisconnect(NimBLEServer*, NimBLEConnInfo& info, int reason) override {
     if (phones > 0) phones = phones - 1;
+    for (NoteTheWrite* written : WRITTEN) written->connectionGone(info.getConnHandle());
     say("The phone disconnected (reason %d).\n", reason);
+  }
+
+  // The connection's security has changed: a new pairing has finished, or a
+  // phone paired earlier has had its encryption restored.
+  void onAuthenticationComplete(NimBLEConnInfo& info) override {
+    const bool paired = mayWrite(info);
+    remembered = NimBLEDevice::getNumBonds();
+    for (NoteTheWrite* written : WRITTEN) written->pairingFinished(info.getConnHandle(), paired);
+    if (paired) {
+      pairedPhoneArrived = true;
+    } else if (!info.isEncrypted()) {
+      // This is also called when the attempt fails, and then nothing else
+      // says so (found 5 Dec: a pairing that came to nothing left no trace).
+      say("A phone tried to make its connection secure and it did not work (the cape remembers %d).\n",
+          (int)remembered);
+    } else {
+      // Encrypted but with no remembered pairing: a phone paired while the
+      // window was shut. The cape will not take its writes, and a phone does
+      // not pair twice on one connection, so leaving it connected would shut
+      // it out even after the window opens (found 5 Dec). Hang up: when it
+      // connects again it starts clean, and pairs properly if the window is
+      // open by then.
+      unpairedTurnedAway = true;
+      if (phoneServer != nullptr) phoneServer->disconnect(info);
+    }
   }
 } phoneCallbacks;
 
@@ -93,14 +174,15 @@ void publishLights() {
 }
 
 void publishStatus(LinkState keyboardLink, bool tellPhones) {
-  uint8_t bytes[4 + sizeof(BUILD_STAMP)];
+  uint8_t bytes[5 + sizeof(BUILD_STAMP)];
   const uint16_t frames = capeFramesPerSecond();
   bytes[0] = LIST_VERSION;
   bytes[1] = keyboardLink == LinkState::Connected ? 2 : keyboardLink == LinkState::Connecting ? 1 : 0;
   bytes[2] = frames & 0xFF;
   bytes[3] = frames >> 8;
-  memcpy(bytes + 4, BUILD_STAMP, sizeof(BUILD_STAMP) - 1);  // without the closing zero
-  statusValue->setValue(bytes, 4 + sizeof(BUILD_STAMP) - 1);
+  bytes[4] = pairingOpen ? 1 : 0;
+  memcpy(bytes + 5, BUILD_STAMP, sizeof(BUILD_STAMP) - 1);  // without the closing zero
+  statusValue->setValue(bytes, 5 + sizeof(BUILD_STAMP) - 1);
   if (tellPhones) statusValue->notify();
 }
 
@@ -117,12 +199,25 @@ void publishPresetNames() {
 
 void remoteBegin() {
   NimBLEServer* server = NimBLEDevice::createServer();
+  phoneServer = server;
   server->setCallbacks(&phoneCallbacks, false);
   server->advertiseOnDisconnect(true);  // a phone left: announce again, for the next one
 
   const uint32_t readOnly = NIMBLE_PROPERTY::READ;
   const uint32_t readAndTold = NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY;
-  const uint32_t readWriteTold = NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::NOTIFY;
+  // WRITE_ENC: the cape turns away a write on a connection that is not
+  // encrypted, which is what makes a phone offer to pair.
+  const uint32_t readWriteTold =
+      NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_ENC | NIMBLE_PROPERTY::NOTIFY;
+
+  // Pairing: no passcode (the cape has no screen or keypad), the newer and
+  // stronger kind of key exchange ("secure connections"), and no bonding
+  // until the pairing window is opened.
+  NimBLEDevice::setSecurityIOCap(BLE_HS_IO_NO_INPUT_OUTPUT);
+  NimBLEDevice::setSecurityAuth(false, false, true);
+
+  remembered = NimBLEDevice::getNumBonds();
+  say("The cape remembers %d paired phone(s).\n", (int)remembered);
 
   NimBLEService* service = server->createService(REMOTE_SERVICE);
   presetValue = service->createCharacteristic(PRESET_VALUE, readWriteTold);
@@ -165,10 +260,28 @@ void remoteLoop(LinkState keyboardLink) {
   bool levelAsked = false;
   bool lightsAsked = false;
 
+  // The pairing window shuts by itself.
+  const uint32_t now = millis();
+  if (pairingOpen && now - pairingOpenedMs >= PAIRING_WINDOW_MS) {
+    pairingOpen = false;
+    NimBLEDevice::setSecurityAuth(false, false, true);
+    capePairingSignal(false);
+    say("The pairing window has shut.\n");
+  }
+  if (unpairedTurnedAway.exchange(false)) {
+    say("A phone tried to pair while the pairing window was shut: disconnected it.\n");
+  }
+  if (pairedPhoneArrived.exchange(false)) {
+    capeShowPaired();
+    say("A paired phone is connected securely; it may change things.\n");
+  }
+
   int asked = askedPreset.exchange(NOTHING);
   if (asked != NOTHING) {
     presetAsked = true;
-    if (asked >= 1 && asked <= capePresetCount()) {
+    if (asked == REFUSED) {
+      say("A phone that is not paired tried to change the preset: refused\n");
+    } else if (asked >= 1 && asked <= capePresetCount()) {
       capeChoosePreset((uint8_t)asked);
       say("Phone: preset %u of %u, %s\n", capePresetNumber(), capePresetCount(), capePresetName());
     } else {
@@ -179,7 +292,9 @@ void remoteLoop(LinkState keyboardLink) {
   asked = askedLevel.exchange(NOTHING);
   if (asked != NOTHING) {
     levelAsked = true;
-    if (asked >= 1 && asked <= capeBrightnessLevelCount()) {
+    if (asked == REFUSED) {
+      say("A phone that is not paired tried to change the brightness: refused\n");
+    } else if (asked >= 1 && asked <= capeBrightnessLevelCount()) {
       capeChooseBrightnessLevel((uint8_t)asked);
       say("Phone: brightness level %u of %u (%u of 255)\n", capeBrightnessLevel(), capeBrightnessLevelCount(),
           capeBrightness());
@@ -191,7 +306,9 @@ void remoteLoop(LinkState keyboardLink) {
   asked = askedLights.exchange(NOTHING);
   if (asked != NOTHING) {
     lightsAsked = true;
-    if (asked == 0 || asked == 1) {
+    if (asked == REFUSED) {
+      say("A phone that is not paired tried to switch the lights: refused\n");
+    } else if (asked == 0 || asked == 1) {
       capeSetLights(asked == 1);
       say("Phone: lights %s\n", capeLightsOn() ? "on" : "off");
     } else {
@@ -204,6 +321,7 @@ void remoteLoop(LinkState keyboardLink) {
   static uint8_t toldLevel = 0;
   static int toldLights = -1;
   static int toldLink = -1;
+  static int toldPairing = -1;
   static uint32_t statusMs = 0;
 
   if (presetAsked || capePresetNumber() != toldPreset) {
@@ -219,16 +337,33 @@ void remoteLoop(LinkState keyboardLink) {
     publishLights();
   }
 
-  // The status: phones are told when the keyboard link changes. The frame
-  // rate is only kept fresh for the next read; it wavers by one or two all
-  // the time and is not worth a message a second.
-  const uint32_t now = millis();
-  const bool linkChanged = (int)keyboardLink != toldLink;
-  if (linkChanged || now - statusMs >= 1000) {
+  // The status: phones are told when the keyboard link changes, or the
+  // pairing window opens or shuts. The frame rate is only kept fresh for the
+  // next read; it wavers by one or two all the time and is not worth a
+  // message a second.
+  const bool changed = (int)keyboardLink != toldLink || (int)pairingOpen != toldPairing;
+  if (changed || now - statusMs >= 1000) {
     toldLink = (int)keyboardLink;
+    toldPairing = pairingOpen;
     statusMs = now;
-    publishStatus(keyboardLink, linkChanged);
+    publishStatus(keyboardLink, changed);
   }
+}
+
+void remoteOpenPairing() {
+  pairingOpen = true;
+  pairingOpenedMs = millis();
+  NimBLEDevice::setSecurityAuth(true, false, true);
+  capePairingSignal(true);
+  say("The pairing window is open for %lu s: a phone may pair with the cape now.\n",
+      (unsigned long)(PAIRING_WINDOW_MS / 1000));
+}
+
+bool remotePairingOpen() { return pairingOpen; }
+
+uint8_t remoteRememberedCount() {
+  const int count = remembered;
+  return count < 0 ? 0 : (uint8_t)count;
 }
 
 uint8_t remotePhoneCount() {

@@ -46,6 +46,10 @@
 //                               many bars as the level, for a second
 //     everything dark           button one switched the lights off; press
 //                               it again and they are back
+//     turquoise block breathing the pairing window is open: buttons one and
+//     near the top of the lapels three were held together, and for a minute
+//                               a phone may pair with the cape (Remote.h)
+//     two green bars            a paired phone has just connected
 #include <Arduino.h>
 #include <NimBLEDevice.h>
 
@@ -295,18 +299,26 @@ const char* linkStatusText() {
 // Three momentary buttons are wired to GPIO 9, 10 and 11. Each connects its
 // pin to ground while pressed; the chip's own pull-up holds the pin high
 // otherwise.
-//     button one    a press switches every light off, or back on
+//     button one    a short press switches every light off, or back on
 //     button two    a press chooses the next preset
 //     button three  a short press makes the cape one level brighter (never
 //                   above the ceiling); holding it dims the cape, one level
 //                   every BUTTON_HOLD_MS for as long as it is held
+//     one and three held together for PAIRING_HOLD_MS: the cape will pair
+//                   with a phone for the next minute (see Remote.h). Press
+//                   one first, or both at once; three on its own starts to
+//                   dim after BUTTON_HOLD_MS.
 // While the lights are off, buttons two and three do nothing: there would be
 // nothing to show what they had done.
+//
+// Buttons one and three each do two things, so neither can act the moment it
+// goes down: a short press acts when the button comes up again.
 const uint8_t LIGHTS_BUTTON_PIN = 9;
 const uint8_t PRESET_BUTTON_PIN = 10;
 const uint8_t BRIGHTNESS_BUTTON_PIN = 11;
 const uint32_t BUTTON_SETTLE_MS = 40;  // a contact bounces for a few ms as it closes; wait that out
 const uint32_t BUTTON_HOLD_MS = 600;   // button three: held this long it dims, and again every this long
+const uint32_t PAIRING_HOLD_MS = 3000; // buttons one and three: held together this long, the pairing window opens
 
 struct Button {
   uint8_t pin;
@@ -343,13 +355,51 @@ void sayBrightness() {
 
 void readButtons() {
   const uint32_t now = millis();
+  const ButtonChange one = readButton(lightsButton, now);
+  const ButtonChange two = readButton(presetButton, now);
+  const ButtonChange three = readButton(brightnessButton, now);
 
-  if (readButton(lightsButton, now) == ButtonChange::Pressed) {
-    capeLightsToggle();
-    say("Button one: lights %s\n", capeLightsOn() ? "on" : "off");
+  // "Fresh": the button was seen going down and that press has not been used
+  // for anything yet.
+  static bool oneFresh = false;
+  static bool threeFresh = false;
+  static bool dimmed = false;        // this press of three has been held long enough to dim
+  static uint32_t stepMs = 0;        // when three went down, or last dimmed
+  static bool together = false;      // one and three have been down at the same time during these presses
+  static uint32_t togetherMs = 0;    // since when
+
+  if (one == ButtonChange::Pressed) oneFresh = true;
+  if (three == ButtonChange::Pressed) {
+    threeFresh = true;
+    dimmed = false;
+    stepMs = now;
   }
 
-  if (readButton(presetButton, now) == ButtonChange::Pressed) {
+  // One and three together. From the moment both are down, neither press
+  // does its ordinary job, also if they are let go too early.
+  if (oneFresh && threeFresh && lightsButton.down && brightnessButton.down) {
+    if (!together) {
+      together = true;
+      togetherMs = now;
+    } else if (now - togetherMs >= PAIRING_HOLD_MS) {
+      oneFresh = false;
+      threeFresh = false;
+      say("Buttons one and three held together.\n");
+      remoteOpenPairing();
+    }
+  }
+
+  // Button one alone: lights off or on, when it comes up.
+  if (one == ButtonChange::Released) {
+    if (oneFresh && !together) {
+      capeLightsToggle();
+      say("Button one: lights %s\n", capeLightsOn() ? "on" : "off");
+    }
+    oneFresh = false;
+  }
+
+  // Button two: the next preset, the moment it goes down.
+  if (two == ButtonChange::Pressed) {
     if (capeLightsOn()) {
       capeNextPreset();
       say("Button two: preset %u of %u, %s\n", capePresetNumber(), capePresetCount(), capePresetName());
@@ -358,32 +408,26 @@ void readButtons() {
     }
   }
 
-  // Button three does two things, so it cannot act the moment it goes down:
-  // a short press acts when it comes up again, a hold acts while it is down.
-  static bool pressing = false;  // a press seen going down, and not yet up
-  static bool dimmed = false;    // ...which has been held long enough to dim
-  static uint32_t stepMs = 0;    // when it went down, or last dimmed
-  const ButtonChange change = readButton(brightnessButton, now);
-  if (change == ButtonChange::Pressed) {
-    if (capeLightsOn()) {
-      pressing = true;
-      dimmed = false;
-      stepMs = now;
-    } else {
-      say("Button three: nothing done, the lights are off\n");
+  // Button three alone: brighter when it comes up after a short press,
+  // dimmer step by step while it is held.
+  if (three == ButtonChange::Released) {
+    if (threeFresh && !together && !dimmed) {
+      if (capeLightsOn()) {
+        capeBrighter();
+        sayBrightness();
+      } else {
+        say("Button three: nothing done, the lights are off\n");
+      }
     }
-  } else if (change == ButtonChange::Released) {
-    if (pressing && !dimmed) {
-      capeBrighter();
-      sayBrightness();
-    }
-    pressing = false;
-  } else if (pressing && now - stepMs >= BUTTON_HOLD_MS) {
+    threeFresh = false;
+  } else if (threeFresh && !together && capeLightsOn() && now - stepMs >= BUTTON_HOLD_MS) {
     dimmed = true;
     stepMs = now;
     capeDimmer();
     sayBrightness();
   }
+
+  if (!lightsButton.down && !brightnessButton.down) together = false;
 }
 
 void setup() {

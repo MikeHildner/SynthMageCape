@@ -123,6 +123,7 @@ void applyBrightness() { FastLED.setBrightness(lightsOn ? brightnessNow : 0); }
 uint32_t signalStartedMs = 0;  // 0 for none yet
 uint8_t signalBars = 0;
 CRGB signalColour = CRGB::Black;
+bool pairingWindowOpen = false;  // see capePairingSignal
 
 void startSignal(uint8_t bars, const CRGB& colour) {
   signalBars = bars;
@@ -1328,8 +1329,24 @@ const uint8_t SIGNAL_BAR_ROWS = 3;   // each bar is this many rows
 const uint8_t SIGNAL_BAR_STEP = 6;   // from the start of one bar to the start of the next
 const CRGB PRESET_SIGNAL_COLOUR = CRGB(70, 70, 70);
 const CRGB BRIGHTNESS_SIGNAL_COLOUR = CRGB(110, 60, 0);
+const CRGB PAIRED_SIGNAL_COLOUR = CRGB(0, 110, 0);
+
+// While the pairing window is open: a block of rows near the top of the
+// lapels, above where the bars go, breathing turquoise once every 1.5 s.
+const uint8_t PAIRING_FIRST_ROW = 38;
+const uint8_t PAIRING_ROWS = 6;
+const float PAIRING_BREATH_MS = 1500;
+
+void drawPairingSignal(uint32_t now) {
+  if (!pairingWindowOpen) return;
+  const float breath = 0.5f + 0.5f * sinf(TWO_PI * (now % (uint32_t)PAIRING_BREATH_MS) / PAIRING_BREATH_MS);
+  const float level = 0.2f + 0.8f * breath;
+  const CRGB colour((uint8_t)0, (uint8_t)(110 * level), (uint8_t)(80 * level));
+  for (uint8_t i = 0; i < PAIRING_ROWS; i++) setRow(PAIRING_FIRST_ROW + i, colour);
+}
 
 void drawSignal(uint32_t now) {
+  drawPairingSignal(now);
   if (signalStartedMs == 0 || now - signalStartedMs >= SIGNAL_MS) return;
   for (uint8_t bar = 0; bar < signalBars; bar++) {
     for (uint8_t i = 0; i < SIGNAL_BAR_ROWS; i++) {
@@ -1397,6 +1414,10 @@ void capeSetLights(bool on) {
   lightsOn = on;
   applyBrightness();
 }
+
+void capePairingSignal(bool open) { pairingWindowOpen = open; }
+
+void capeShowPaired() { startSignal(2, PAIRED_SIGNAL_COLOUR); }
 
 void capeBegin() {
   // The preset in use when the cape was last switched off.

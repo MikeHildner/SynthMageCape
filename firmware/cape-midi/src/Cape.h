@@ -123,6 +123,14 @@ const char* capePresetNameOf(uint8_t number);   // "" if there is no such preset
 void capeChooseBrightnessLevel(uint8_t level);  // 1 for the dimmest; the top one is the ceiling
 void capeSetLights(bool on);
 
+// The pairing window for phones (Remote.h) is open or shut. While it is
+// open, a short block near the top of the lapels breathes turquoise, on top
+// of whatever else they show.
+void capePairingSignal(bool open);
+
+// A paired phone has just connected: two green bars on the lapels, for a second.
+void capeShowPaired();
+
 enum class LinkState { Scanning, Connecting, Connected };
 
 void capeBegin();

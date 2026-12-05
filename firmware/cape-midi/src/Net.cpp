@@ -39,7 +39,7 @@ void handleStatus() {
            "built        %s\n"
            "running for  %lu s\n"
            "bluetooth    %s\n"
-           "phone        %u connected to the cape's own Bluetooth service\n"
+           "phone        %u connected to the cape's own Bluetooth service; %u remembered; pairing window %s\n"
            "wifi signal  %d dBm\n"
            "free memory  %lu bytes\n"
            "lights       %s (button one switches them)\n"
@@ -48,7 +48,8 @@ void handleStatus() {
            "frame rate   %u a second\n"
            "longest gap  %u ms between frames, since this page was last read\n"
            "serial port  %lu lines skipped because it was busy (they are in /log)\n",
-           BUILD_STAMP, (unsigned long)(millis() / 1000), linkStatusText(), remotePhoneCount(), WiFi.RSSI(),
+           BUILD_STAMP, (unsigned long)(millis() / 1000), linkStatusText(), remotePhoneCount(),
+           remoteRememberedCount(), remotePairingOpen() ? "open" : "shut", WiFi.RSSI(),
            (unsigned long)ESP.getFreeHeap(), capeLightsOn() ? "on" : "off", capePresetNumber(), capePresetCount(),
            capePresetName(), capeBrightnessLevel(), capeBrightnessLevelCount(), capeBrightness(), MAX_BRIGHTNESS,
            capeFramesPerSecond(), capeLongestGapMs(),
