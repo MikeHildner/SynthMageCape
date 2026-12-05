@@ -46,6 +46,19 @@ object CapeService {
     // A Kotlin Byte runs from -128 to 127. The cape's bytes are 0 to 255.
     private fun ByteArray.unsigned(index: Int): Int = this[index].toInt() and 0xFF
 
+    // ---- what to write. Each of the three writable values takes one byte.
+
+    /** To choose a preset: its number, from 1. */
+    fun presetToWrite(number: Int): ByteArray = byteArrayOf(number.toByte())
+
+    /** To choose a brightness level: the level, from 1 for the dimmest. */
+    fun brightnessToWrite(level: Int): ByteArray = byteArrayOf(level.toByte())
+
+    /** To switch the lights: 1 for on, 0 for off. */
+    fun lightsToWrite(on: Boolean): ByteArray = byteArrayOf(if (on) 1 else 0)
+
+    // ---- what is read
+
     /** One byte: the preset's number, from 1. Null if the bytes make no sense. */
     fun parsePreset(bytes: ByteArray): Int? =
         if (bytes.size == 1 && bytes.unsigned(0) >= 1) bytes.unsigned(0) else null

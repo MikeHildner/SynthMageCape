@@ -1,10 +1,11 @@
 # Cape Remote
 
-A phone app for the cape: it connects to the cape's own Bluetooth service and
-shows what the cape is doing. One code base for Android and iOS.
+A phone app for the cape: it connects to the cape's own Bluetooth service,
+shows what the cape is doing, and can change it. One code base for Android
+and iOS.
 
-The pod's buttons stay the stage control. The app is for looking, and later
-for choosing a preset by name, from a phone.
+The pod's buttons stay the stage control. The app is for looking, and for
+choosing a preset by name, from a phone.
 
 ## What it does now
 
@@ -17,8 +18,18 @@ It finds the cape, connects, and shows:
 
 The screen follows the pod's buttons: press one and the app shows the change.
 
-It only reads. Reading needs no pairing. **Not yet done:** changing anything
-from the app, and the iOS app itself.
+It can also change three things: tap a preset's name to choose it, switch the
+lights on or off, and step the brightness down or up. The brightness cannot go
+above the cape's own ceiling. A tap only asks; the screen changes when the cape
+reports the new value, so the screen always shows what the cape is doing.
+
+Reading needs no pairing. Changing something needs a phone that is paired with
+the cape. The cape pairs only for one minute after buttons one and three on the
+pod are held together for three seconds; within that minute, change something
+in the app and accept the phone's own pairing prompt. After that the phone is
+remembered. The rule and the reasons are in `firmware/cape-midi/src/Remote.h`.
+
+**Not yet done:** the iOS app itself.
 
 ## How it is put together
 
@@ -34,7 +45,8 @@ In `shared/src/commonMain`:
   mean. Plain functions, tested on the PC. The cape's side of the same list is
   `firmware/cape-midi/src/Remote.h`; the two must agree.
 - `CapeLink.kt`: the connection. Looks for the cape, connects, reads the
-  values, follows their changes, and starts again when the connection goes.
+  values, follows their changes, writes what the screen asks for, and starts
+  again when the connection goes.
 - `App.kt`: the screen.
 
 The libraries: [Kotlin Multiplatform](https://kotlinlang.org/docs/multiplatform/)

@@ -18,6 +18,14 @@ class CapeServiceTest {
     }
 
     @Test
+    fun whatIsWrittenIsOneByte() {
+        assertEquals(listOf<Byte>(3), CapeService.presetToWrite(3).toList())
+        assertEquals(listOf<Byte>(5), CapeService.brightnessToWrite(5).toList())
+        assertEquals(listOf<Byte>(1), CapeService.lightsToWrite(true).toList())
+        assertEquals(listOf<Byte>(0), CapeService.lightsToWrite(false).toList())
+    }
+
+    @Test
     fun presetNamesAreOnePerLine() {
         val names = "Roll With The Changes - Test\nDefault\nPurple Rain\nFinale".encodeToByteArray()
         assertEquals(

@@ -1,12 +1,15 @@
 package com.example.caperemote
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
@@ -14,7 +17,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -22,6 +27,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -61,12 +67,26 @@ fun CapeScreen() {
     // collectAsState turns the link's flow into Compose state: when the view
     // changes, Compose draws the parts of the screen that read it again.
     val view by link.view.collectAsState()
-    CapeContent(view)
+    CapeContent(
+        view = view,
+        onChoosePreset = link::choosePreset,
+        onChooseBrightness = link::chooseBrightness,
+        onSetLights = link::setLights,
+    )
 }
 
-/** Draws one [CapeView]. It keeps no state of its own. */
+/**
+ * Draws one [CapeView]. It keeps no state of its own: a tap only calls one of
+ * the three functions, and the screen changes when the cape says the value
+ * has changed.
+ */
 @Composable
-fun CapeContent(view: CapeView) {
+fun CapeContent(
+    view: CapeView,
+    onChoosePreset: (Int) -> Unit,
+    onChooseBrightness: (Int) -> Unit,
+    onSetLights: (Boolean) -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -99,26 +119,65 @@ fun CapeContent(view: CapeView) {
                 view.presetNames.forEachIndexed { index, name ->
                     val number = index + 1
                     val current = number == view.preset
-                    Text(
-                        "$number  $name",
-                        fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
-                        color = if (current) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
+                    // The whole row is the button: wide, and tall enough for a thumb.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable { onChoosePreset(number) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "$number  $name",
+                            fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
+                            color = if (current) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
                 }
                 if (view.presetNames.isEmpty()) Text("No names read")
             }
 
             Section("Lights") {
-                Fact("Lights", when (view.lightsOn) {
-                    true -> "on"
-                    false -> "off"
-                    null -> "not read"
-                })
-                Fact("Brightness", view.brightness?.let { "level ${it.level} of ${it.levels}" } ?: "not read")
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Lights", modifier = Modifier.width(110.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        when (view.lightsOn) {
+                            true -> "on"
+                            false -> "off"
+                            null -> "not read"
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    // The switch shows what the cape says. Flipping it asks the
+                    // cape; it moves when the cape has done it.
+                    Switch(
+                        checked = view.lightsOn == true,
+                        onCheckedChange = onSetLights,
+                        enabled = view.lightsOn != null,
+                    )
+                }
+                val brightness = view.brightness
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Brightness", modifier = Modifier.width(110.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        brightness?.let { "level ${it.level} of ${it.levels}" } ?: "not read",
+                        modifier = Modifier.weight(1f),
+                    )
+                    // The top level is the cape's own ceiling; the app cannot go past it.
+                    OutlinedButton(
+                        onClick = { brightness?.let { onChooseBrightness(it.level - 1) } },
+                        enabled = brightness != null && brightness.level > 1,
+                    ) { Text("Dimmer") }
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedButton(
+                        onClick = { brightness?.let { onChooseBrightness(it.level + 1) } },
+                        enabled = brightness != null && brightness.level < brightness.levels,
+                    ) { Text("Brighter") }
+                }
             }
 
             Section("Cape") {
@@ -133,7 +192,10 @@ fun CapeContent(view: CapeView) {
                         KeyboardLink.Unknown -> "not understood"
                     })
                     Fact("Frames", "${status.framesPerSecond} a second")
-                    Fact("Pairing", if (status.pairingWindowOpen) "window open" else "window shut")
+                    Fact(
+                        "Pairing",
+                        if (status.pairingWindowOpen) "window open: change something now to pair" else "window shut",
+                    )
                     Fact("Firmware", status.firmwareBuilt)
                     if (view.signal != null) Fact("Signal", "${view.signal} dBm when found")
                     if (status.listVersion != CapeService.LIST_VERSION) {

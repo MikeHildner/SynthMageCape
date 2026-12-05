@@ -1,8 +1,10 @@
 package com.example.caperemote
 
+import com.juul.kable.Characteristic
 import com.juul.kable.Peripheral
 import com.juul.kable.Scanner
 import com.juul.kable.State
+import com.juul.kable.WriteType
 import com.juul.kable.characteristicOf
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.Uuid
@@ -11,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,7 +47,12 @@ data class CapeView(
 /**
  * The connection to the cape. It looks for the cape, connects, reads the five
  * values and then follows them as they change; when the connection goes it
- * starts again. This step only reads. Writing comes next.
+ * starts again. It also writes: a preset, a brightness level, lights on or off.
+ *
+ * Reading needs nothing. Writing needs this phone to be paired with the cape
+ * (see Remote.h in the firmware). The app does not do the pairing itself:
+ * when the cape refuses a write from an unpaired phone, the phone's own system
+ * offers to pair, and sends the write again when that is done.
  *
  * The Bluetooth itself is Kable's, which is what lets this one file serve
  * Android and iOS.
@@ -65,6 +73,30 @@ class CapeLink {
     private val lightsValue = characteristicOf(service, Uuid.parse(CapeService.LIGHTS))
     private val statusValue = characteristicOf(service, Uuid.parse(CapeService.STATUS))
 
+    // What the screen has asked to be written. The buttons on the screen only
+    // put a request in this queue (a Channel); the connection takes them out
+    // one at a time and sends them, so two writes never overlap.
+    private class Request(val value: Characteristic, val bytes: ByteArray)
+    private val requests = Channel<Request>(Channel.BUFFERED)
+
+    // True while a write has been sent and the cape has not answered yet.
+    private val writeUnanswered = MutableStateFlow(false)
+
+    /** Asks the cape for a preset, by number from 1. */
+    fun choosePreset(number: Int) = ask(presetValue, CapeService.presetToWrite(number))
+
+    /** Asks the cape for a brightness level, from 1 for the dimmest. The cape keeps to its ceiling. */
+    fun chooseBrightness(level: Int) = ask(brightnessValue, CapeService.brightnessToWrite(level))
+
+    /** Asks the cape to switch its lights on or off. */
+    fun setLights(on: Boolean) = ask(lightsValue, CapeService.lightsToWrite(on))
+
+    private fun ask(value: Characteristic, bytes: ByteArray) {
+        // trySend never waits. If the queue is full the request is dropped,
+        // which is the right thing for a button pressed far too often.
+        requests.trySend(Request(value, bytes))
+    }
+
     /** Starts looking for the cape, and keeps at it until [stop]. */
     fun start() {
         if (running?.isActive == true) return
@@ -73,7 +105,10 @@ class CapeLink {
             while (isActive) {
                 try {
                     connectOnce(problem)
-                    problem = null  // the connection ended in the ordinary way
+                    // The connection ended. If a write was still waiting for
+                    // its answer, the likely reason is that the cape hung up
+                    // on a phone it would not pair with.
+                    problem = if (writeUnanswered.value) NOT_PAIRED else null
                 } catch (stopped: CancellationException) {
                     throw stopped  // stop() was called: let the coroutine end
                 } catch (failure: Exception) {
@@ -107,6 +142,10 @@ class CapeLink {
 
         mutableView.update { it.copy(step = LinkStep.Connecting, signal = announcement.rssi) }
         val cape = Peripheral(announcement)
+        writeUnanswered.value = false
+        while (requests.tryReceive().isSuccess) {
+            // Throw away anything asked for while there was no connection.
+        }
         try {
             // connect() returns when the connection is up and the phone has
             // learnt which values the cape offers. What it returns is a scope
@@ -164,6 +203,27 @@ class CapeLink {
                 }
             }
 
+            // Send what the screen asks for, one request at a time.
+            connection.launch {
+                for (request in requests) {
+                    writeUnanswered.value = true
+                    try {
+                        // WithResponse: the cape answers each write, so a
+                        // refusal comes back here as an exception.
+                        cape.write(request.value, request.bytes, WriteType.WithResponse)
+                        mutableView.update { it.copy(problem = null) }
+                    } catch (stopped: CancellationException) {
+                        throw stopped  // the connection went; writeUnanswered stays true
+                    } catch (refused: Exception) {
+                        mutableView.update { it.copy(problem = NOT_PAIRED) }
+                    }
+                    writeUnanswered.value = false
+                    // No need to change the view here: the cape sends the
+                    // value back as a notification, and that is what the
+                    // screen shows. The screen shows what is true.
+                }
+            }
+
             // Wait here until the connection is gone.
             cape.state.first { it is State.Disconnected }
         } finally {
@@ -179,5 +239,8 @@ class CapeLink {
     private companion object {
         const val RETRY_AFTER_MS = 2000L
         const val STATUS_EVERY_MS = 3000L
+        const val NOT_PAIRED =
+            "The cape did not take that. If this phone is not paired with the cape: hold buttons one and " +
+                "three on the pod for three seconds, then try again while the turquoise light shows."
     }
 }
