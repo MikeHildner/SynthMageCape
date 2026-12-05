@@ -1,0 +1,167 @@
+package com.example.caperemote
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+// The screen. This is Compose Multiplatform: the same code draws on Android
+// and on iOS. Each platform's own app does little more than call CapeScreen().
+
+/**
+ * The app's colours, and the room the system's bars need at the edges.
+ * Always dark: this is for a dark stage, and a white screen would glare.
+ */
+@Composable
+fun CapeTheme(content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = darkColorScheme()) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            // safeDrawing is the part of the screen clear of the status bar,
+            // the navigation bar and any camera cut-out.
+            Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
+                content()
+            }
+        }
+    }
+}
+
+/** The whole screen: finds the cape and shows what it says. Call inside [CapeTheme]. */
+@Composable
+fun CapeScreen() {
+    // `remember` keeps one CapeLink for as long as this screen exists.
+    val link = remember { CapeLink() }
+
+    // Start looking when the screen appears; let go of the cape when it goes.
+    DisposableEffect(link) {
+        link.start()
+        onDispose { link.stop() }
+    }
+
+    // collectAsState turns the link's flow into Compose state: when the view
+    // changes, Compose draws the parts of the screen that read it again.
+    val view by link.view.collectAsState()
+    CapeContent(view)
+}
+
+/** Draws one [CapeView]. It keeps no state of its own. */
+@Composable
+fun CapeContent(view: CapeView) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(CapeService.ANNOUNCED_NAME, style = MaterialTheme.typography.headlineSmall)
+            Text(
+                when (view.step) {
+                    LinkStep.Idle -> "Not looking for the cape"
+                    LinkStep.Searching -> "Looking for the cape..."
+                    LinkStep.Connecting -> "Found it. Connecting..."
+                    LinkStep.Connected -> "Connected"
+                },
+                color = if (view.step == LinkStep.Connected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            if (view.problem != null) {
+                Text(view.problem, color = MaterialTheme.colorScheme.error)
+            }
+        }
+
+        if (view.step == LinkStep.Connected) {
+            Section("Preset") {
+                view.presetNames.forEachIndexed { index, name ->
+                    val number = index + 1
+                    val current = number == view.preset
+                    Text(
+                        "$number  $name",
+                        fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
+                        color = if (current) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+                if (view.presetNames.isEmpty()) Text("No names read")
+            }
+
+            Section("Lights") {
+                Fact("Lights", when (view.lightsOn) {
+                    true -> "on"
+                    false -> "off"
+                    null -> "not read"
+                })
+                Fact("Brightness", view.brightness?.let { "level ${it.level} of ${it.levels}" } ?: "not read")
+            }
+
+            Section("Cape") {
+                val status = view.status
+                if (status == null) {
+                    Text("No status read")
+                } else {
+                    Fact("Keyboard", when (status.keyboardLink) {
+                        KeyboardLink.Searching -> "searching"
+                        KeyboardLink.Connecting -> "connecting"
+                        KeyboardLink.Connected -> "connected"
+                        KeyboardLink.Unknown -> "not understood"
+                    })
+                    Fact("Frames", "${status.framesPerSecond} a second")
+                    Fact("Pairing", if (status.pairingWindowOpen) "window open" else "window shut")
+                    Fact("Firmware", status.firmwareBuilt)
+                    if (view.signal != null) Fact("Signal", "${view.signal} dBm when found")
+                    if (status.listVersion != CapeService.LIST_VERSION) {
+                        Text(
+                            "This cape speaks version ${status.listVersion} of its list of values. " +
+                                "This app knows version ${CapeService.LIST_VERSION}, so some of the above may be wrong.",
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        content()
+    }
+}
+
+// One line: a name on the left, what it is on the right.
+@Composable
+private fun Fact(name: String, value: String) {
+    Row(Modifier.fillMaxWidth()) {
+        Text(name, modifier = Modifier.width(110.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value)
+    }
+}

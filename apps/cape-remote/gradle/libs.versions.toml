@@ -1,0 +1,52 @@
+# Version catalog: the one place where every plugin and library version is written down.
+# Build files refer to these entries as libs.xxx, so a version is never repeated.
+#
+# These versions were chosen together on 5 Dec 2026 and should be moved together:
+#  - Kable 0.46.0 is itself built with Kotlin 2.4.21 and Compose Multiplatform 1.12.2.
+#  - Kotlin 2.4.21's Multiplatform plugin supports the Android Gradle plugin up to
+#    9.3.1 and Gradle up to 9.7.0 (kotlinlang.org, "Compatibility guide for Kotlin
+#    Multiplatform"). The Gradle version itself is in gradle/wrapper.
+#  - A library built with a newer Kotlin than this project's cannot be used by the
+#    iOS half, so do not raise one library on its own without checking.
+
+[versions]
+agp = "9.3.1"
+kotlin = "2.4.21"
+composeMultiplatform = "1.12.2"
+# Material 3 for Compose Multiplatform has its own numbering; this is the one
+# that goes with Compose Multiplatform 1.12.
+composeMaterial3 = "1.12.0-alpha03"
+kable = "0.46.0"
+coroutines = "1.11.0"
+activityCompose = "1.13.0"
+lifecycle = "2.11.0"
+# The API level the code is compiled against. Compose 1.12 requires 37 here.
+# It does not change which phones the app runs on; androidMinSdk does that.
+androidCompileSdk = "37"
+# 33 is Android 13. As in the MIDI monitor: from 31 there are separate Bluetooth
+# permissions with no location permission to deal with.
+androidMinSdk = "33"
+androidTargetSdk = "36"
+
+[libraries]
+# Compose Multiplatform: the UI toolkit, the same code on Android and iOS.
+compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeMultiplatform" }
+compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
+compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
+compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMaterial3" }
+# Kable: Bluetooth Low Energy with one API for Android and iOS.
+kable-core = { module = "com.juul.kable:kable-core", version.ref = "kable" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+# Android only.
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
+androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+
+[plugins]
+androidApplication = { id = "com.android.application", version.ref = "agp" }
+# The Android half of a Kotlin Multiplatform module. From Android Gradle plugin 9
+# this replaces com.android.library there.
+androidMultiplatformLibrary = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
+# The Kotlin compiler plugin that turns @Composable functions into UI code.
+composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

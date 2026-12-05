@@ -1,0 +1,33 @@
+# Gradle and Kotlin build output
+.gradle/
+build/
+.kotlin/
+
+# Local machine configuration (the Android SDK's path)
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+captures/
+
+# Xcode: per-user state and build output
+xcuserdata/
+DerivedData/
+*.xcuserstate
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Signing material. None of this ever goes into the repository, which is public.
+#   Android: the key that signs a release build, and the file holding its passwords
+*.jks
+*.keystore
+keystore.properties
+#   Apple: certificates, keys and provisioning profiles
+*.p12
+*.p8
+*.cer
+*.mobileprovision
+*.provisionprofile
