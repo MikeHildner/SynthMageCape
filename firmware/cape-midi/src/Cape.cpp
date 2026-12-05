@@ -1375,6 +1375,29 @@ uint8_t capeBrightnessLevel() { return levelNow + 1; }
 uint8_t capeBrightnessLevelCount() { return LEVEL_COUNT; }
 uint8_t capeBrightness() { return brightnessNow; }
 
+void capeChoosePreset(uint8_t number) {
+  if (number < 1 || number > PRESET_COUNT) return;
+  if (number - 1 != presetNow) {
+    presetNow = number - 1;
+    settings.putUChar("preset", presetNow);
+  }
+  startSignal(presetNow + 1, PRESET_SIGNAL_COLOUR);
+}
+
+const char* capePresetNameOf(uint8_t number) {
+  return number >= 1 && number <= PRESET_COUNT ? PRESETS[number - 1].name : "";
+}
+
+void capeChooseBrightnessLevel(uint8_t level) {
+  if (level < 1 || level > LEVEL_COUNT) return;
+  chooseLevel(level - 1);
+}
+
+void capeSetLights(bool on) {
+  lightsOn = on;
+  applyBrightness();
+}
+
 void capeBegin() {
   // The preset in use when the cape was last switched off.
   settings.begin("cape", false);

@@ -7,6 +7,9 @@
 //
 // At home it also joins Wi-Fi, for updates and the log (see Net.h).
 //
+// It also offers a small Bluetooth service of its own, so a phone can see and
+// change the preset, the brightness and whether the lights are on (see Remote.h).
+//
 // What the lights mean:
 //     hem row blinking blue     searching for the WIDI Master (the collar
 //                               bottoms blink with it)
@@ -51,6 +54,7 @@
 #include "Cape.h"
 #include "Net.h"
 #include "ParserSelfTest.h"
+#include "Remote.h"
 
 // The one service and one characteristic that make up Bluetooth MIDI.
 const NimBLEUUID MIDI_SERVICE("03B80E5A-EDE8-4B33-A751-6CE34EC4C700");
@@ -400,7 +404,8 @@ void setup() {
 
   midiQueue = xQueueCreate(64, sizeof(MidiMessage));
 
-  NimBLEDevice::init("SynthCape");
+  NimBLEDevice::init("Synth Mage Cape");
+  remoteBegin();  // the cape's own service, for a phone (see Remote.h)
   NimBLEScan* scan = NimBLEDevice::getScan();
   scan->setScanCallbacks(&scanCallbacks, false);
   scan->setInterval(100);
@@ -452,6 +457,7 @@ void loop() {
 
   reportTempo();
   readButtons();
+  remoteLoop(linkState);
   capeShow(linkState);
   netLoop();
   delay(1);

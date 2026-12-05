@@ -115,6 +115,14 @@ uint8_t capeBrightnessLevel();       // 1 for the dimmest
 uint8_t capeBrightnessLevelCount();
 uint8_t capeBrightness();            // what the level comes to, of 255
 
+// The same three choices made directly, for a phone (see Remote.h). Each
+// shows the same bars on the lapels as its button does. A number outside the
+// list is ignored.
+void capeChoosePreset(uint8_t number);          // 1 for the first
+const char* capePresetNameOf(uint8_t number);   // "" if there is no such preset
+void capeChooseBrightnessLevel(uint8_t level);  // 1 for the dimmest; the top one is the ceiling
+void capeSetLights(bool on);
+
 enum class LinkState { Scanning, Connecting, Connected };
 
 void capeBegin();
