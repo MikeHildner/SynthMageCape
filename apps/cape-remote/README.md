@@ -29,7 +29,13 @@ pod are held together for three seconds; within that minute, change something
 in the app and accept the phone's own pairing prompt. After that the phone is
 remembered. The rule and the reasons are in `firmware/cape-midi/src/Remote.h`.
 
-**Not yet done:** the iOS app itself.
+The app holds the cape only while it is on the screen. The cape takes one
+phone or tablet at a time, so an app left connected in a pocket would keep the
+others out. Leave the app, or switch the screen off, and it lets go; come back
+and it finds the cape again in a second or two.
+
+**The iOS app is written but has never been built.** See "Build and install
+(iPad or iPhone, from a Mac)" below.
 
 ## How it is put together
 
@@ -37,7 +43,7 @@ remembered. The rule and the reasons are in `firmware/cape-midi/src/Remote.h`.
 |---|---|
 | `shared` | Everything Android and iOS have in common, in Kotlin |
 | `androidApp` | The Android app: the manifest, the permission prompt, one Activity |
-| `iosApp` | Not there yet. An Xcode project, to be made on the Mac |
+| `iosApp` | The iOS app: an Xcode project with two short Swift files that show the shared screen |
 
 In `shared/src/commonMain`:
 
@@ -48,6 +54,9 @@ In `shared/src/commonMain`:
   values, follows their changes, writes what the screen asks for, and starts
   again when the connection goes.
 - `App.kt`: the screen.
+
+`shared/src/iosMain` holds the one function the Swift side calls to get that
+screen.
 
 The libraries: [Kotlin Multiplatform](https://kotlinlang.org/docs/multiplatform/)
 compiles the shared Kotlin for both phones,
@@ -77,8 +86,51 @@ apps\cape-remote\gradlew.bat -p apps\cape-remote installDebug
 
 The first build downloads Gradle, the Kotlin compiler and the libraries.
 
+## Build and install (iPad or iPhone, from a Mac)
+
+**State, 6 Dec 2026: written on the Windows PC, where iOS code cannot be
+compiled. Nothing below has been run yet.** The Xcode project is the one from
+JetBrains' Kotlin Multiplatform app template with this app's names put in.
+Expect the first build to need fixing.
+
+What the Mac needs:
+
+- Xcode, with the iOS platform installed. These library versions were made for
+  Xcode 26.4; 26.5 is what will be tried first.
+- Java 17 or newer, installed in the usual place so that Xcode can find it
+  (`java -version` in Terminal must answer). Xcode itself does not use Java,
+  but its build runs Gradle to compile the Kotlin, and Gradle is a Java program.
+- This repository.
+
+Signing: an app only runs on a device if it is signed by an Apple account's
+"team". The team's identifier is personal and stays out of the repository.
+Make a file `iosApp/Configuration/Local.xcconfig` (git ignores it) with one line:
+
+```
+TEAM_ID=XXXXXXXXXX
+```
+
+Then open `iosApp/iosApp.xcodeproj` in Xcode, choose the iPad as the place to
+run, and press Run. Xcode first runs Gradle to turn the shared Kotlin into a
+framework called Shared (the "Compile Kotlin Framework" step; the first time it
+downloads the Kotlin compiler for iOS and takes several minutes), then builds
+the two Swift files around it.
+
+On the device, the first time: switch on Developer Mode (Settings, Privacy &
+Security), and trust the developer under Settings, General, VPN & Device
+Management. iOS asks about Bluetooth by itself when the app first looks for
+the cape.
+
+With a free Apple account an installed app stops opening after seven days and
+has to be installed again from the Mac. A paid developer membership makes that
+a year.
+
 ## Signing
 
 Nothing that signs an app goes into this repository: no Android keystore, no
-Apple certificate or provisioning profile. `.gitignore` here keeps them out.
+Apple certificate, provisioning profile or team identifier. `.gitignore` here
+keeps them out. One thing to watch on the Mac: choosing a team in Xcode's
+"Signing & Capabilities" page writes the team identifier into
+`project.pbxproj`, which is in the repository. Use `Local.xcconfig` instead, or
+undo that change before committing.
 The debug build above is signed with a key Android Studio makes on each PC.

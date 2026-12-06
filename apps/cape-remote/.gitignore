@@ -16,6 +16,9 @@ xcuserdata/
 DerivedData/
 *.xcuserstate
 
+# The Apple signing team for this Mac's builds: personal, so never in the repository
+iosApp/Configuration/Local.xcconfig
+
 # OS
 .DS_Store
 Thumbs.db

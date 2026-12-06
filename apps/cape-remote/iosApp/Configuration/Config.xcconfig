@@ -1,0 +1,17 @@
+// The few things about this app that Xcode's project file takes from here:
+// who signs it, what it is called, and its identity on a device.
+
+// The signing team (a ten-character identifier from an Apple account). It is
+// personal, so it is not kept here: it goes in Local.xcconfig beside this file,
+// which git ignores. See the README.
+TEAM_ID=
+
+// The app's identity. The project adds the team identifier to the end, which
+// keeps it unique for each person who builds this.
+BUNDLE_ID=com.example.caperemote
+
+APP_NAME=Cape Remote
+
+// The question mark means: read this file if it is there, and do not complain
+// if it is not.
+#include? "Local.xcconfig"
