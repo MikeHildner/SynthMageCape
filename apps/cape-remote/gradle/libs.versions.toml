@@ -20,6 +20,10 @@ kable = "0.46.0"
 coroutines = "1.11.0"
 activityCompose = "1.13.0"
 lifecycle = "2.11.0"
+# The multiplatform edition of the lifecycle library, for the shared module.
+# This is the version Compose Multiplatform 1.12.2 itself is built on and
+# already brings along; naming it here only lets the shared code use it.
+lifecycleMultiplatform = "2.9.6"
 # The API level the code is compiled against. Compose 1.12 requires 37 here.
 # It does not change which phones the app runs on; androidMinSdk does that.
 androidCompileSdk = "37"
@@ -37,6 +41,8 @@ compose-material3 = { module = "org.jetbrains.compose.material3:material3", vers
 # Kable: Bluetooth Low Energy with one API for Android and iOS.
 kable-core = { module = "com.juul.kable:kable-core", version.ref = "kable" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+# Tells shared code when the app comes to the front and when it leaves.
+lifecycle-runtime-compose-multiplatform = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycleMultiplatform" }
 # Android only.
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }

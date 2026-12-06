@@ -23,7 +23,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -31,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 
 // The screen. This is Compose Multiplatform: the same code draws on Android
 // and on iOS. Each platform's own app does little more than call CapeScreen().
@@ -58,10 +58,18 @@ fun CapeScreen() {
     // `remember` keeps one CapeLink for as long as this screen exists.
     val link = remember { CapeLink() }
 
-    // Start looking when the screen appears; let go of the cape when it goes.
-    DisposableEffect(link) {
+    // Hold the cape only while the app is on the screen. The cape takes one
+    // phone at a time, so an app left connected in a pocket would keep every
+    // other phone or tablet out. "Start" is when the app comes to the front;
+    // "stop" is when it leaves (another app, the home screen, the screen
+    // switched off). Coming back, it finds the cape again in a second or two.
+    //
+    // Start and stop, not resume and pause: a system dialog over the app,
+    // such as the phone's own pairing prompt, pauses the app without stopping
+    // it, and the connection has to stay up through that.
+    LifecycleStartEffect(link) {
         link.start()
-        onDispose { link.stop() }
+        onStopOrDispose { link.stop() }
     }
 
     // collectAsState turns the link's flow into Compose state: when the view

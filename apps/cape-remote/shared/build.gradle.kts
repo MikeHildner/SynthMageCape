@@ -54,6 +54,7 @@ kotlin {
             implementation(libs.compose.foundation)
             implementation(libs.compose.ui)
             implementation(libs.compose.material3)
+            implementation(libs.lifecycle.runtime.compose.multiplatform)
             implementation(libs.kable.core)
             implementation(libs.kotlinx.coroutines.core)
         }
