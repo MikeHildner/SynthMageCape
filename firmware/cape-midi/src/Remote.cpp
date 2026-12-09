@@ -43,6 +43,7 @@ std::atomic<int> askedLevel{NOTHING};
 std::atomic<int> askedLights{NOTHING};
 std::atomic<int> phones{0};
 std::atomic<int> remembered{0};  // how many phones the cape has a pairing stored for
+std::atomic<int> forgottenForRoom{0};  // times the library forgot a phone to make room, since power-on
 std::atomic<bool> pairedPhoneArrived{false};  // a paired phone's connection has just become secure
 std::atomic<bool> unpairedTurnedAway{false};  // a phone paired while the window was shut, and was disconnected
 NimBLEServer* phoneServer = nullptr;
@@ -110,10 +111,47 @@ NoteTheWrite levelWritten(askedLevel);
 NoteTheWrite lightsWritten(askedLights);
 NoteTheWrite* const WRITTEN[] = {&presetWritten, &levelWritten, &lightsWritten};
 
+// Counts the remembered phones again, and says so if there are fewer than
+// before. The library forgets a phone by itself in two cases, and reports
+// neither: to make room (StoreCallbacks below), and when a phone it remembers
+// asks to pair from the beginning, as a phone does after "Forget this device"
+// (it drops the old pairing first, even if the new one is then refused
+// because the window is shut).
+void countRemembered() {
+  const int now = NimBLEDevice::getNumBonds();
+  const int before = remembered.exchange(now);
+  if (now < before) say("The cape has forgotten a phone: it remembers %d now, it was %d.\n", now, before);
+}
+
+// The library keeps two short lists in flash. One is the pairings: room for
+// three. The other holds, for each paired phone, which values it has asked to
+// be told about when they change ("subscriptions"; a phone running the app
+// makes four or five). When something new has to go into a full list, the
+// library asks here what to do, and what it does by itself is forget the
+// oldest paired phone and carry on, in silence.
+//
+// Found 9 Dec 2026: the second list had the library's own room for 8, the
+// phone and the iPad filled it between them, and the phone, paired first,
+// was forgotten; after that it was asked to pair at every tap and turned away
+// because the window was shut. The list now has room for 24 (platformio.ini),
+// which three phones cannot fill. What the library does is left as it is, so
+// a fourth phone still pushes out the oldest; but the cape now says so.
+class StoreCallbacks : public NimBLEDeviceCallbacks {
+  int onStoreStatus(struct ble_store_status_event* event, void* arg) override {
+    if (event->event_code == BLE_STORE_EVENT_OVERFLOW) {
+      forgottenForRoom = forgottenForRoom + 1;
+      say("The cape's list of %s is full: the oldest paired phone is forgotten to make room.\n",
+          event->overflow.obj_type == BLE_STORE_OBJ_TYPE_CCCD ? "what paired phones want to be told about"
+                                                              : "paired phones");
+    }
+    return NimBLEDeviceCallbacks::onStoreStatus(event, arg);
+  }
+} storeCallbacks;
+
 class PhoneCallbacks : public NimBLEServerCallbacks {
   void onConnect(NimBLEServer*, NimBLEConnInfo& info) override {
     phones = phones + 1;
-    remembered = NimBLEDevice::getNumBonds();
+    countRemembered();
     // A phone hides its address behind a changing one. If the cape has paired
     // with it before, the chip works out who it is; if not, it stays a stranger.
     say("A phone connected to the cape's own service: %s (the cape remembers %d). Connection interval %.2f ms.\n",
@@ -125,13 +163,14 @@ class PhoneCallbacks : public NimBLEServerCallbacks {
     if (phones > 0) phones = phones - 1;
     for (NoteTheWrite* written : WRITTEN) written->connectionGone(info.getConnHandle());
     say("The phone disconnected (reason %d).\n", reason);
+    countRemembered();
   }
 
   // The connection's security has changed: a new pairing has finished, or a
   // phone paired earlier has had its encryption restored.
   void onAuthenticationComplete(NimBLEConnInfo& info) override {
     const bool paired = mayWrite(info);
-    remembered = NimBLEDevice::getNumBonds();
+    countRemembered();
     for (NoteTheWrite* written : WRITTEN) written->pairingFinished(info.getConnHandle(), paired);
     if (paired) {
       pairedPhoneArrived = true;
@@ -202,6 +241,7 @@ void remoteBegin() {
   phoneServer = server;
   server->setCallbacks(&phoneCallbacks, false);
   server->advertiseOnDisconnect(true);  // a phone left: announce again, for the next one
+  NimBLEDevice::setDeviceCallbacks(&storeCallbacks);
 
   const uint32_t readOnly = NIMBLE_PROPERTY::READ;
   const uint32_t readAndTold = NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY;
@@ -364,6 +404,19 @@ bool remotePairingOpen() { return pairingOpen; }
 uint8_t remoteRememberedCount() {
   const int count = remembered;
   return count < 0 ? 0 : (uint8_t)count;
+}
+
+uint8_t remoteStoredSubscriptions() {
+  int count = 0;
+  if (ble_store_util_count(BLE_STORE_OBJ_TYPE_CCCD, &count) != 0 || count < 0) return 0;
+  return count > 255 ? 255 : (uint8_t)count;
+}
+
+uint8_t remoteSubscriptionRoom() { return MYNEWT_VAL(BLE_STORE_MAX_CCCDS); }
+
+uint8_t remoteForgottenForRoom() {
+  const int count = forgottenForRoom;
+  return count > 255 ? 255 : (uint8_t)count;
 }
 
 uint8_t remotePhoneCount() {

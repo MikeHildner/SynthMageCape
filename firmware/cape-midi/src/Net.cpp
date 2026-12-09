@@ -33,13 +33,14 @@ portMUX_TYPE logLock = portMUX_INITIALIZER_UNLOCKED;
 volatile uint32_t serialSkipped = 0;  // lines not sent to the serial port: it was busy
 
 void handleStatus() {
-  char page[1000];
+  char page[1200];
   snprintf(page, sizeof(page),
            "Synth Mage cape, MIDI firmware\n"
            "built        %s\n"
            "running for  %lu s\n"
            "bluetooth    %s\n"
            "phone        %u connected to the cape's own Bluetooth service; %u remembered; pairing window %s\n"
+           "phone list   %u of %u places used for what paired phones want to be told about; %u forgotten to make room since power-on\n"
            "wifi signal  %d dBm\n"
            "free memory  %lu bytes\n"
            "lights       %s (button one switches them)\n"
@@ -49,7 +50,8 @@ void handleStatus() {
            "longest gap  %u ms between frames, since this page was last read\n"
            "serial port  %lu lines skipped because it was busy (they are in /log)\n",
            BUILD_STAMP, (unsigned long)(millis() / 1000), linkStatusText(), remotePhoneCount(),
-           remoteRememberedCount(), remotePairingOpen() ? "open" : "shut", WiFi.RSSI(),
+           remoteRememberedCount(), remotePairingOpen() ? "open" : "shut", remoteStoredSubscriptions(),
+           remoteSubscriptionRoom(), remoteForgottenForRoom(), WiFi.RSSI(),
            (unsigned long)ESP.getFreeHeap(), capeLightsOn() ? "on" : "off", capePresetNumber(), capePresetCount(),
            capePresetName(), capeBrightnessLevel(), capeBrightnessLevelCount(), capeBrightness(), MAX_BRIGHTNESS,
            capeFramesPerSecond(), capeLongestGapMs(),

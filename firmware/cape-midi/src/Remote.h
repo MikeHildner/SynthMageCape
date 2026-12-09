@@ -69,6 +69,14 @@ uint8_t remotePhoneCount();
 // How many paired phones the cape remembers. For the status page.
 uint8_t remoteRememberedCount();
 
+// The library's list of what paired phones have asked to be told about: how
+// many entries it holds, how many it has room for, and how many times since
+// power-on a phone was forgotten to make room in it or in the list of
+// pairings (see StoreCallbacks in Remote.cpp). For the status page.
+uint8_t remoteStoredSubscriptions();
+uint8_t remoteSubscriptionRoom();
+uint8_t remoteForgottenForRoom();
+
 // Opens the pairing window for a minute. Call from loop().
 void remoteOpenPairing();
 bool remotePairingOpen();
