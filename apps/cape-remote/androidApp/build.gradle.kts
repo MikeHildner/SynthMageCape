@@ -14,9 +14,10 @@ android {
     compileSdk = libs.versions.androidCompileSdk.get().toInt()
 
     defaultConfig {
-        // The app's unique identity on a phone and in a store. "com.example" is
-        // fine for installing from this PC; a store would need a name of our own.
-        applicationId = "com.example.caperemote"
+        // The app's unique identity on a phone and in a store; the same as the
+        // iOS app's. The Kotlin packages keep the name they were written under
+        // (com.example.caperemote), which nothing outside the code sees.
+        applicationId = "org.hildner.caperemote"
         minSdk = libs.versions.androidMinSdk.get().toInt()
         targetSdk = libs.versions.androidTargetSdk.get().toInt()
         versionCode = 1

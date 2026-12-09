@@ -34,8 +34,9 @@ phone or tablet at a time, so an app left connected in a pocket would keep the
 others out. Leave the app, or switch the screen off, and it lets go; come back
 and it finds the cape again in a second or two.
 
-**The iOS app is written but has never been built.** See "Build and install
-(iPad or iPhone, from a Mac)" below.
+Android and iOS show the same screen and follow the same rules. Because the
+cape takes one at a time, a phone and a tablet take turns: whichever has the
+app on its screen has the cape.
 
 ## How it is put together
 
@@ -88,18 +89,21 @@ The first build downloads Gradle, the Kotlin compiler and the libraries.
 
 ## Build and install (iPad or iPhone, from a Mac)
 
-**State, 6 Dec 2026: written on the Windows PC, where iOS code cannot be
-compiled. Nothing below has been run yet.** The Xcode project is the one from
-JetBrains' Kotlin Multiplatform app template with this app's names put in.
-Expect the first build to need fixing.
+The Xcode project is the one from JetBrains' Kotlin Multiplatform app template
+with this app's names put in. It built on the first try, on 6 Dec 2026, with
+Xcode 26.5.
 
 What the Mac needs:
 
 - Xcode, with the iOS platform installed. These library versions were made for
-  Xcode 26.4; 26.5 is what will be tried first.
-- Java 17 or newer, installed in the usual place so that Xcode can find it
-  (`java -version` in Terminal must answer). Xcode itself does not use Java,
-  but its build runs Gradle to compile the Kotlin, and Gradle is a Java program.
+  Xcode 26.4 and are known to build with 26.5. Where a newer Xcode is the
+  default, choose this one for a command with
+  `export DEVELOPER_DIR=/Applications/Xcode-26.5.app/Contents/Developer`
+  (the path is wherever that Xcode is).
+- Java 17 or newer (`java -version` in Terminal must answer). Xcode itself does
+  not use Java, but its build runs Gradle to compile the Kotlin, and Gradle is
+  a Java program. A Java in `~/Library/Java/JavaVirtualMachines` is found
+  without any setting.
 - This repository.
 
 Signing: an app only runs on a device if it is signed by an Apple account's
@@ -110,16 +114,36 @@ Make a file `iosApp/Configuration/Local.xcconfig` (git ignores it) with one line
 TEAM_ID=XXXXXXXXXX
 ```
 
-Then open `iosApp/iosApp.xcodeproj` in Xcode, choose the iPad as the place to
-run, and press Run. Xcode first runs Gradle to turn the shared Kotlin into a
+The app's identifier, `org.hildner.caperemote`, is registered to one Apple
+team. Anyone else building this adds a second line to that file with an
+identifier of their own, such as `BUNDLE_ID=org.yourname.caperemote`.
+
+In Xcode: open `iosApp/iosApp.xcodeproj`, choose the iPad as the place to run,
+and press Run. Xcode first runs Gradle to turn the shared Kotlin into a
 framework called Shared (the "Compile Kotlin Framework" step; the first time it
 downloads the Kotlin compiler for iOS and takes several minutes), then builds
 the two Swift files around it.
 
+Or from Terminal, in `apps/cape-remote/iosApp`, with the iPad connected and
+unlocked (`xcrun devicectl list devices` gives its identifier):
+
+```
+xcodebuild -project iosApp.xcodeproj -scheme iosApp -configuration Debug   -destination "platform=iOS,id=THE-IPADS-IDENTIFIER" -derivedDataPath ~/cape-derived   -allowProvisioningUpdates build
+xcrun devicectl device install app --device THE-IPADS-IDENTIFIER   ~/cape-derived/Build/Products/Debug-iphoneos/"Cape Remote.app"
+```
+
+`-allowProvisioningUpdates` lets Xcode register the app's identifier with the
+team and fetch what signing needs, as pressing Run does.
+
+For a look without a device, build for a simulator
+(`-sdk iphonesimulator -destination "platform=iOS Simulator,name=..."`). A
+simulator has no Bluetooth, so the app says so and gets no further than
+looking for the cape; it shows that the screen draws.
+
 On the device, the first time: switch on Developer Mode (Settings, Privacy &
 Security), and trust the developer under Settings, General, VPN & Device
-Management. iOS asks about Bluetooth by itself when the app first looks for
-the cape.
+Management if iOS asks. iOS asks about Bluetooth by itself when the app first
+looks for the cape.
 
 With a free Apple account an installed app stops opening after seven days and
 has to be installed again from the Mac. A paid developer membership makes that

@@ -6,9 +6,10 @@
 // which git ignores. See the README.
 TEAM_ID=
 
-// The app's identity. The project adds the team identifier to the end, which
-// keeps it unique for each person who builds this.
-BUNDLE_ID=com.example.caperemote
+// The app's identity on a device and with Apple. It is registered to one
+// Apple team, so anyone else building this needs an identifier of their own:
+// put a BUNDLE_ID line in Local.xcconfig too.
+BUNDLE_ID=org.hildner.caperemote
 
 APP_NAME=Cape Remote
 
