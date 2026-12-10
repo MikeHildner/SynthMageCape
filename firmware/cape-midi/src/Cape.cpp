@@ -1330,6 +1330,7 @@ const uint8_t SIGNAL_BAR_STEP = 6;   // from the start of one bar to the start o
 const CRGB PRESET_SIGNAL_COLOUR = CRGB(70, 70, 70);
 const CRGB BRIGHTNESS_SIGNAL_COLOUR = CRGB(110, 60, 0);
 const CRGB PAIRED_SIGNAL_COLOUR = CRGB(0, 110, 0);
+const CRGB FORGOTTEN_SIGNAL_COLOUR = CRGB(110, 0, 0);
 
 // While the pairing window is open: a block of rows near the top of the
 // lapels, above where the bars go, breathing turquoise once every 1.5 s.
@@ -1418,6 +1419,8 @@ void capeSetLights(bool on) {
 void capePairingSignal(bool open) { pairingWindowOpen = open; }
 
 void capeShowPaired() { startSignal(2, PAIRED_SIGNAL_COLOUR); }
+
+void capeShowForgotten() { startSignal(2, FORGOTTEN_SIGNAL_COLOUR); }
 
 void capeBegin() {
   // The preset in use when the cape was last switched off.

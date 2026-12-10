@@ -131,6 +131,10 @@ void capePairingSignal(bool open);
 // A paired phone has just connected: two green bars on the lapels, for a second.
 void capeShowPaired();
 
+// The cape has just forgotten its paired phones (Remote.h): two red bars on
+// the lapels, for a second.
+void capeShowForgotten();
+
 enum class LinkState { Scanning, Connecting, Connected };
 
 void capeBegin();

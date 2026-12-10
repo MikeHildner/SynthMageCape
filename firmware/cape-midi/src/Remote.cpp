@@ -401,6 +401,21 @@ void remoteOpenPairing() {
 
 bool remotePairingOpen() { return pairingOpen; }
 
+void remoteForgetPhones() {
+  const int before = NimBLEDevice::getNumBonds();
+  // For each phone the library hangs up if it is connected, then removes its
+  // pairing and its entries in the list of what it wanted to be told about.
+  const bool done = NimBLEDevice::deleteAllBonds();
+  remembered = NimBLEDevice::getNumBonds();  // set here, so countRemembered() does not report it again
+  capeShowForgotten();
+  if (done) {
+    say("The cape has forgotten its paired phones: %d before, %d now.\n", before, (int)remembered);
+  } else {
+    say("The cape tried to forget its paired phones and could not: %d before, %d now.\n", before, (int)remembered);
+  }
+  remoteOpenPairing();
+}
+
 uint8_t remoteRememberedCount() {
   const int count = remembered;
   return count < 0 ? 0 : (uint8_t)count;

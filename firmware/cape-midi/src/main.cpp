@@ -188,6 +188,7 @@ const char* controllerName(uint8_t controller) {
     case 7: return " (volume)";
     case 16: return " (ribbon)";
     case 64: return " (sustain pedal)";
+    case 67: return " (soft pedal: the foot switch for the lights)";
     default: return "";
   }
 }
@@ -308,6 +309,9 @@ const char* linkStatusText() {
 //                   with a phone for the next minute (see Remote.h). Press
 //                   one first, or both at once; three on its own starts to
 //                   dim after BUTTON_HOLD_MS.
+//     one and three kept held for FORGET_HOLD_MS in all: the cape forgets
+//                   every paired phone (see Remote.h). Letting either button
+//                   go, even for a moment, ends the hold.
 // While the lights are off, buttons two and three do nothing: there would be
 // nothing to show what they had done.
 //
@@ -319,6 +323,7 @@ const uint8_t BRIGHTNESS_BUTTON_PIN = 11;
 const uint32_t BUTTON_SETTLE_MS = 40;  // a contact bounces for a few ms as it closes; wait that out
 const uint32_t BUTTON_HOLD_MS = 600;   // button three: held this long it dims, and again every this long
 const uint32_t PAIRING_HOLD_MS = 3000; // buttons one and three: held together this long, the pairing window opens
+const uint32_t FORGET_HOLD_MS = 10000; // and kept held this long in all, the cape forgets its paired phones
 
 struct Button {
   uint8_t pin;
@@ -367,6 +372,9 @@ void readButtons() {
   static uint32_t stepMs = 0;        // when three went down, or last dimmed
   static bool together = false;      // one and three have been down at the same time during these presses
   static uint32_t togetherMs = 0;    // since when
+  static bool unbroken = false;      // and neither has been let go since
+  static bool openedPairing = false; // this hold has opened the pairing window
+  static bool forgot = false;        // this hold has made the cape forget its phones
 
   if (one == ButtonChange::Pressed) oneFresh = true;
   if (three == ButtonChange::Pressed) {
@@ -377,15 +385,24 @@ void readButtons() {
 
   // One and three together. From the moment both are down, neither press
   // does its ordinary job, also if they are let go too early.
-  if (oneFresh && threeFresh && lightsButton.down && brightnessButton.down) {
-    if (!together) {
-      together = true;
-      togetherMs = now;
-    } else if (now - togetherMs >= PAIRING_HOLD_MS) {
-      oneFresh = false;
-      threeFresh = false;
+  if (oneFresh && threeFresh && lightsButton.down && brightnessButton.down && !together) {
+    together = true;
+    togetherMs = now;
+    unbroken = true;
+    openedPairing = false;
+    forgot = false;
+  }
+  if (together && unbroken) {
+    if (!lightsButton.down || !brightnessButton.down) {
+      unbroken = false;
+    } else if (!openedPairing && now - togetherMs >= PAIRING_HOLD_MS) {
+      openedPairing = true;
       say("Buttons one and three held together.\n");
       remoteOpenPairing();
+    } else if (!forgot && now - togetherMs >= FORGET_HOLD_MS) {
+      forgot = true;
+      say("Buttons one and three held together for %lu s.\n", (unsigned long)(FORGET_HOLD_MS / 1000));
+      remoteForgetPhones();
     }
   }
 
@@ -428,6 +445,27 @@ void readButtons() {
   }
 
   if (!lightsButton.down && !brightnessButton.down) together = false;
+}
+
+// ---- the foot switch for the lights
+//
+// A foot switch plugged into the keyboard and set there to send the soft
+// pedal (controller 67) does what button one does: each press switches every
+// light off, or back on. MIDI's rule for a switch is that 64 and above mean
+// down and anything below means up, and the cape acts when the value goes
+// from up to down. A switch that rests at 127 and sends 0 while it is pressed
+// is the wrong way round for the keyboard (its setting for the switch's
+// polarity); the cape would then act when the foot comes up.
+const uint8_t LIGHTS_SWITCH_CONTROLLER = 67;
+
+void lightsSwitch(uint8_t value) {
+  static bool wasDown = false;
+  const bool down = value >= 64;
+  if (down && !wasDown) {
+    capeLightsToggle();
+    say("Foot switch: lights %s\n", capeLightsOn() ? "on" : "off");
+  }
+  wasDown = down;
 }
 
 void setup() {
@@ -481,6 +519,8 @@ void loop() {
       capeNoteOff(message.data1);
     } else if (message.type() == 0xB0 && message.data1 == 64) {  // sustain pedal
       capePedal(message.data2);
+    } else if (message.type() == 0xB0 && message.data1 == LIGHTS_SWITCH_CONTROLLER) {
+      lightsSwitch(message.data2);
     } else if (message.type() == 0xB0 && message.data1 == 1) {  // mod wheel: joystick up, vibrato
       capeModulation(message.data2);
     } else if (message.type() == 0xD0) {  // channel pressure: aftertouch

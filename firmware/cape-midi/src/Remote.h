@@ -48,7 +48,15 @@
 // The cape remembers three phones; a fourth pushes out the one paired
 // longest ago.
 //
-// NOT YET DONE: a way to make the cape forget its phones.
+// Forgetting. The cape forgets every paired phone at once, and only from the
+// cape itself: keep holding buttons one and three, past the three seconds
+// that open the pairing window, for ten seconds in all (main.cpp). The lapels
+// show two red bars. A phone that was connected is hung up on. The pairing
+// window is then open for a fresh minute, to pair again the phones still in
+// use; each of them has to forget the cape first, in its own Bluetooth
+// settings, because it still holds its half of the old pairing. No phone can
+// ask for this: it is for a phone that is lost or replaced, and a phone that
+// could do it could shut the others out.
 #pragma once
 
 #include <stdint.h>
@@ -80,3 +88,6 @@ uint8_t remoteForgottenForRoom();
 // Opens the pairing window for a minute. Call from loop().
 void remoteOpenPairing();
 bool remotePairingOpen();
+
+// Forgets every paired phone, and opens the pairing window. Call from loop().
+void remoteForgetPhones();
