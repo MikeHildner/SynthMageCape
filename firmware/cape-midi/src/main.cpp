@@ -73,6 +73,7 @@ volatile LinkState linkState = LinkState::Scanning;
 QueueHandle_t midiQueue;
 const NimBLEAdvertisedDevice* foundDevice = nullptr;
 volatile bool connectRequested = false;
+volatile bool searchPaused = false;    // see forgetPhones
 volatile uint32_t clockTicks = 0;      // MIDI clock, 24 per quarter note
 volatile uint32_t droppedMessages = 0; // queue was full
 
@@ -121,7 +122,7 @@ class ScanCallbacks : public NimBLEScanCallbacks {
 
   void onScanEnd(const NimBLEScanResults&, int) override {
     // Nothing found this round (or the scan was stopped to connect).
-    if (linkState == LinkState::Scanning && !connectRequested) startScan();
+    if (linkState == LinkState::Scanning && !connectRequested && !searchPaused) startScan();
   }
 } scanCallbacks;
 
@@ -358,6 +359,17 @@ void sayBrightness() {
       capeBrightness());
 }
 
+// Makes the cape forget its paired phones. The library will not do that
+// while the cape is searching for the keyboard, so a search is stopped for
+// the moment it takes and started again afterwards.
+void forgetPhones() {
+  searchPaused = true;
+  NimBLEDevice::getScan()->stop();
+  remoteForgetPhones();
+  searchPaused = false;
+  if (linkState == LinkState::Scanning && !connectRequested) startScan();
+}
+
 void readButtons() {
   const uint32_t now = millis();
   const ButtonChange one = readButton(lightsButton, now);
@@ -402,7 +414,7 @@ void readButtons() {
     } else if (!forgot && now - togetherMs >= FORGET_HOLD_MS) {
       forgot = true;
       say("Buttons one and three held together for %lu s.\n", (unsigned long)(FORGET_HOLD_MS / 1000));
-      remoteForgetPhones();
+      forgetPhones();
     }
   }
 

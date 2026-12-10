@@ -89,5 +89,7 @@ uint8_t remoteForgottenForRoom();
 void remoteOpenPairing();
 bool remotePairingOpen();
 
-// Forgets every paired phone, and opens the pairing window. Call from loop().
+// Forgets every paired phone, and opens the pairing window. Call from loop(),
+// and not while the cape is searching for the keyboard: the library will not
+// forget a phone during a search (main.cpp pauses the search round this).
 void remoteForgetPhones();

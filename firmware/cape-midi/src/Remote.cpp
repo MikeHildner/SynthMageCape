@@ -403,9 +403,19 @@ bool remotePairingOpen() { return pairingOpen; }
 
 void remoteForgetPhones() {
   const int before = NimBLEDevice::getNumBonds();
+  // The library refuses to forget a phone while the cape is announcing itself
+  // or searching (found 10 Dec 2026: the first try came back "busy", because
+  // with no phone connected the cape is always announcing). So announcing
+  // stops for the moment this takes, and is not started again by a phone
+  // being hung up on half way through. The caller stops any search.
+  NimBLEAdvertising* announcing = NimBLEDevice::getAdvertising();
+  if (phoneServer != nullptr) phoneServer->advertiseOnDisconnect(false);
+  announcing->stop();
   // For each phone the library hangs up if it is connected, then removes its
   // pairing and its entries in the list of what it wanted to be told about.
   const bool done = NimBLEDevice::deleteAllBonds();
+  if (phoneServer != nullptr) phoneServer->advertiseOnDisconnect(true);
+  announcing->start();
   remembered = NimBLEDevice::getNumBonds();  // set here, so countRemembered() does not report it again
   capeShowForgotten();
   if (done) {
