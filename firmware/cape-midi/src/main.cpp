@@ -20,7 +20,7 @@
 //                               colour is the note name (see LOOK in Cape.h)
 //     low glow on a row         that key is being held, or was released with
 //                               the sustain pedal down (deeper pedal, brighter)
-//     soft wash on both lapels  an organ key is held (preset 1 only; see Cape.h)
+//     soft wash on both lapels  an organ key is held (Roll With The Changes only; see Cape.h)
 //     dot running along a       a low note's ripple ran off the bottom of the
 //     string                    lapel; the lower the note, the brighter the dot
 //     wavefront crossing the    a high note's ripple ran off the top of the
@@ -36,8 +36,8 @@
 //     the collar                the further it is pushed
 //     shoulders fully lit       in the Default preset: four or more keys
 //                               are held down
-//     purple drops falling      the Purple Rain preset: it shows rain and
-//                               nothing else (see Cape.h)
+//     purple drops falling      the Purple Rain preset, which is retired:
+//                               it shows rain and nothing else (see Cape.h)
 //     everything lit, streaming the Finale preset (see Cape.h)
 //     and swirling
 //     white bars on the lapels  button two just chose a preset: as many

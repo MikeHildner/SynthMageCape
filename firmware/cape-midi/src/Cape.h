@@ -43,33 +43,50 @@ const Look LOOK = Look::NoteNames;
 // play. Button two steps to the next one, and the cape remembers which one
 // was in use when it was switched off. The list is in Cape.cpp (PRESETS).
 //
-//     1  "Roll With The Changes - Test"
-//            The look built up to 21 Nov 2026, kept as it is for testing and
-//            comparison. Named after the Kronos program it was tried with:
-//            there, keys from C7 up play an organ (piano below), and on the
-//            cape those keys do not ripple. While one is held, the lapels
-//            carry a soft travelling wash of its colour.
-//     2  "Default"
-//            Mike's first own preset, being built. The lapels as in
-//            preset 1, but without the organ keys: every key ripples.
-//            On the strings every key sends a dot and every dot makes
-//            the full trip: it starts as bright as the key was struck
-//            and is still lit when it runs off the top of the outer
-//            line. Mike plays standing behind the keyboard, which hides
-//            his middle: the lapels show above it and the strings below
-//            it, so every key should show in both places.
+//     1  "Default"
+//            Mike's own preset, and the one the cape starts in when new.
+//            Every key ripples on the lapels, in the colour of its note
+//            name. On the strings every key sends a dot and every dot
+//            makes the full trip: it starts as bright as the key was
+//            struck and is still lit when it runs off the top of the
+//            outer line. Mike plays standing behind the keyboard, which
+//            hides his middle: the lapels show above it and the strings
+//            below it, so every key should show in both places.
 //            The collar is dark, except while a held key is pressed
 //            down harder (aftertouch; see capeChannelPressure).
 //            The shoulders come alive once four or more keys have been
 //            held for half a second, and stay so while they are held:
 //            every light on, in one colour picked at random each time.
-//            With fewer they fade out and show the wavefronts as in
-//            preset 1.
+//            With fewer they fade out and show the wavefronts of high
+//            notes, as in Roll With The Changes.
 //            Joystick up (vibrato) makes the lapels, the strings and
 //            the shoulders sparkle, more the further it is pushed. Not
 //            the collar.
 //
-//     3  "Purple Rain"
+//     2  "Roll With The Changes"
+//            The look built up to 21 Nov 2026 (until 10 Dec it was the
+//            first preset and had "- Test" on its name). Named after
+//            the Kronos program it was made for: there, keys from C7 up
+//            play an organ (piano below), and on the cape those keys do
+//            not ripple. While one is held, the lapels carry a soft
+//            travelling wash of its colour. A ripple that runs off
+//            the bottom of the lapel sends a dot along the strings,
+//            brighter the lower the note; one that runs off the top
+//            sends a wavefront across the shoulders, brighter the
+//            higher the note. The collar glows with the notes sounding.
+//
+//     3  "Finale"
+//            More is more. Everything Default does, and on top of it
+//            the whole cape is lit and moving: bands of colour stream
+//            through the strings, lapels and shoulders towards the
+//            collar, and the collar swirls. Playing drives it up:
+//            brighter, faster, with sparkle. Inside the same
+//            brightness ceiling. See "the Finale preset" in Cape.cpp.
+//
+// Retired: a preset taken off the list but kept in the code, so that it can
+// be had again by putting its line back in PRESETS (Cape.cpp).
+//
+//        "Purple Rain" (retired 10 Dec 2026: the band does not play the song)
 //            Rain, in purples, and nothing else. Drops fall down the
 //            four columns of the lapels and on down the strings; the
 //            shoulders flash where drops land; the collar is the
@@ -78,14 +95,6 @@ const Look LOOK = Look::NoteNames;
 //            notes sound, a drop for every key struck, a downpour
 //            with the joystick up. See "the Purple Rain preset" in
 //            Cape.cpp.
-//
-//     4  "Finale"
-//            More is more. Everything Default does, and on top of it
-//            the whole cape is lit and moving: bands of colour stream
-//            through the strings, lapels and shoulders towards the
-//            collar, and the collar swirls. Playing drives it up:
-//            brighter, faster, with sparkle. Inside the same
-//            brightness ceiling. See "the Finale preset" in Cape.cpp.
 //
 // No preset sets the brightness.
 uint8_t capePresetCount();

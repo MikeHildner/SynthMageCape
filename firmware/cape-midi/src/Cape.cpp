@@ -88,10 +88,12 @@ struct Preset {
   bool finale;            // everything lit and moving on top of the rest (see "the Finale preset")
 };
 const Preset PRESETS[] = {
-    {"Roll With The Changes - Test", 96, false, false, false, false, false, false},  // 96 is C7 (60 is C4)
     {"Default", 128, true, true, true, true, false, false},
-    {"Purple Rain", 128, false, false, false, false, true, false},
+    {"Roll With The Changes", 96, false, false, false, false, false, false},  // 96 is C7 (60 is C4)
     {"Finale", 128, true, false, true, true, false, true},
+    // Retired 10 Dec 2026 (see Cape.h). Its code is all still here; put this
+    // line back, where it should come in the order, to have it again:
+    // {"Purple Rain", 128, false, false, false, false, true, false},
 };
 const uint8_t PRESET_COUNT = sizeof(PRESETS) / sizeof(PRESETS[0]);
 uint8_t presetNow = 0;         // index into PRESETS
