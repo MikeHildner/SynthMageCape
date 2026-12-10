@@ -80,6 +80,7 @@ LinkState lastState = LinkState::Scanning;
 struct Preset {
   const char* name;
   uint8_t organFromNote;  // keys from this note up are organ keys; 128 for none
+  bool lapelGlow;         // the lapels: a held key keeps a low glow on its row, and so does a note the pedal holds
   bool dotsFullTrip;      // the strings: every key sends a dot that makes the full trip (see "the strings")
   bool collarOnPressure;  // the collar is dark except under aftertouch (see "the collar")
   bool shouldersOnChord;  // the shoulders come alive while four or more keys are held (see "the shoulders")
@@ -88,12 +89,12 @@ struct Preset {
   bool finale;            // everything lit and moving on top of the rest (see "the Finale preset")
 };
 const Preset PRESETS[] = {
-    {"Default", 128, true, true, true, true, false, false},
-    {"Roll With The Changes", 96, false, false, false, false, false, false},  // 96 is C7 (60 is C4)
-    {"Finale", 128, true, false, true, true, false, true},
+    {"Default", 128, false, true, true, true, true, false, false},
+    {"Roll With The Changes", 96, true, false, false, false, false, false, false},  // 96 is C7 (60 is C4)
+    {"Finale", 128, true, true, false, true, true, false, true},
     // Retired 10 Dec 2026 (see Cape.h). Its code is all still here; put this
     // line back, where it should come in the order, to have it again:
-    // {"Purple Rain", 128, false, false, false, false, true, false},
+    // {"Purple Rain", 128, true, false, false, false, false, true, false},
 };
 const uint8_t PRESET_COUNT = sizeof(PRESETS) / sizeof(PRESETS[0]);
 uint8_t presetNow = 0;         // index into PRESETS
@@ -735,17 +736,22 @@ void drawNotes(uint32_t now) {
     }
   }
 
-  // Keys being held: a low glow on the key's row. (Organ keys wash instead.)
+  // Keys being held: a low glow on the key's row, in presets that have it
+  // (lapelGlow). Without it a held key shows nothing here once its ripple has
+  // gone, and neither does a note the pedal holds: a glow that came on as
+  // the key was let go would look wrong. (Organ keys wash instead.)
+  const bool glow = PRESETS[presetNow].lapelGlow;
   for (uint8_t note = 0; note < 128; note++) {
     if (heldVelocity[note] == 0) continue;
     notesSounding++;
-    if (isOrganNote(note)) continue;
+    if (isOrganNote(note) || !glow) continue;
     const uint8_t row = (uint8_t)(rowOfNote(note) + 0.5f);
     raiseColour(rows[row], colourOfNote(note), HELD_GLOW * heldVelocity[note] / 127.0f);
   }
 
   // Notes the pedal is holding. They fade slowly while it is down and quickly
-  // once it is up.
+  // once it is up. Without lapelGlow they are still kept track of, for the
+  // chord sparkle and the collar, and only not drawn here.
   const float keep = expf(-elapsed / (pedalDown ? PEDAL_HOLD_FADE_MS : PEDAL_RELEASE_FADE_MS));
   for (uint8_t note = 0; note < 128; note++) {
     if (sustainLevel[note] == 0) continue;
@@ -755,6 +761,7 @@ void drawNotes(uint32_t now) {
       continue;
     }
     if (pedalDown) notesSounding++;
+    if (!glow) continue;
     const uint8_t row = (uint8_t)(rowOfNote(note) + 0.5f);
     raiseColour(rows[row], colourOfNote(note), sustainLevel[note] * (pedalDown ? pedalDepth : 1.0f));
   }

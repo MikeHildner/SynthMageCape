@@ -19,7 +19,8 @@
 //                               brightness is how hard it was struck, and the
 //                               colour is the note name (see LOOK in Cape.h)
 //     low glow on a row         that key is being held, or was released with
-//                               the sustain pedal down (deeper pedal, brighter)
+//                               the sustain pedal down (deeper pedal, brighter);
+//                               not in the Default preset
 //     soft wash on both lapels  an organ key is held (Roll With The Changes only; see Cape.h)
 //     dot running along a       a low note's ripple ran off the bottom of the
 //     string                    lapel; the lower the note, the brighter the dot

@@ -52,7 +52,7 @@ What the lights do when you play:
 | You do | The cape shows |
 |---|---|
 | Strike a key | A ripple on the lapels at that key's height. Harder is brighter. The colour is the note name. |
-| Hold a key, or use the sustain pedal | A low glow stays on that row |
+| Hold a key, or use the sustain pedal | A low glow stays on that row (not in the Default preset) |
 | Play a low note | The ripple runs off the bottom of the lapel as a dot along the string |
 | Play a high note | The ripple runs off the top of the lapel and crosses the shoulders |
 | Play several notes | The collar shows one band per sounding note |

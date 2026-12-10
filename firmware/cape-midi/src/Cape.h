@@ -46,7 +46,10 @@ const Look LOOK = Look::NoteNames;
 //     1  "Default"
 //            Mike's own preset, and the one the cape starts in when new.
 //            Every key ripples on the lapels, in the colour of its note
-//            name. On the strings every key sends a dot and every dot
+//            name. Once the ripple has gone a held key shows nothing
+//            there, and neither does a note the sustain pedal holds
+//            (since 10 Dec 2026: the low glow looked static). The
+//            other presets keep that glow. On the strings every key sends a dot and every dot
 //            makes the full trip: it starts as bright as the key was
 //            struck and is still lit when it runs off the top of the
 //            outer line. Mike plays standing behind the keyboard, which
@@ -76,7 +79,8 @@ const Look LOOK = Look::NoteNames;
 //            higher the note. The collar glows with the notes sounding.
 //
 //     3  "Finale"
-//            More is more. Everything Default does, and on top of it
+//            More is more. Everything Default does, with the low glow
+//            of held keys on the lapels as well, and on top of it
 //            the whole cape is lit and moving: bands of colour stream
 //            through the strings, lapels and shoulders towards the
 //            collar, and the collar swirls. Playing drives it up:
@@ -149,7 +153,8 @@ enum class LinkState { Scanning, Connecting, Connected };
 void capeBegin();
 
 // A key was struck: a ripple spreads from the row for that pitch, as bright as
-// the key was struck, and the row keeps a low glow while the key is held.
+// the key was struck, and the row keeps a low glow while the key is held
+// (not in the Default preset).
 // (An organ key starts a wash instead; see the presets above.)
 void capeNoteOn(uint8_t note, uint8_t velocity);
 void capeNoteOff(uint8_t note);
@@ -157,6 +162,8 @@ void capeAllNotesOff();
 
 // The sustain pedal moved (controller 64, 0-127). While it is down, released
 // keys keep their glow; pressing further brightens them; lifting lets them go.
+// In the Default preset, which has no glow, the pedal only keeps those notes
+// counted as sounding (for the chord sparkle and the collar).
 void capePedal(uint8_t value);
 
 // Pitch bend moved (-8192 to 8191, 0 at rest). It turns the colour of
