@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Behind the icon's drawing. The same near-black as in art/make_icon.py. -->
+    <color name="ic_launcher_background">#0E0E12</color>
+</resources>
