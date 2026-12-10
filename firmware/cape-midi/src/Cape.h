@@ -56,7 +56,10 @@ const Look LOOK = Look::NoteNames;
 //            hides his middle: the lapels show above it and the strings
 //            below it, so every key should show in both places.
 //            The collar is dark, except while a held key is pressed
-//            down harder (aftertouch; see capeChannelPressure).
+//            down harder (aftertouch; see capeChannelPressure): then
+//            the whole collar is one solid colour, picked at random
+//            each time (since 10 Dec 2026; before that, one band for
+//            each note sounding).
 //            The shoulders come alive once four or more keys have been
 //            held for half a second, and stay so while they are held:
 //            every light on, in one colour picked at random each time.
@@ -180,8 +183,9 @@ void capeModulation(uint8_t value);
 // struck (Channel Pressure, 0-127, 0 when the pressure is let go; one value
 // for the whole keyboard). In a preset whose collar waits for it, the collar
 // is dark until the pressure reaches COLLAR_PRESSURE_ON, then comes up
-// quickly and shows the notes sounding; when the pressure is back at 0 it
-// falls away, more slowly. Other presets take no notice.
+// quickly in one solid colour, picked at random each time; when the
+// pressure is back at 0 it falls away, more slowly. Other presets take no
+// notice.
 void capeChannelPressure(uint8_t value);
 
 // Draws one frame and sends it to the LEDs. Call often; it paces itself.

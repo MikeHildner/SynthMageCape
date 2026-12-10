@@ -82,7 +82,7 @@ struct Preset {
   uint8_t organFromNote;  // keys from this note up are organ keys; 128 for none
   bool lapelGlow;         // the lapels: a held key keeps a low glow on its row, and so does a note the pedal holds
   bool dotsFullTrip;      // the strings: every key sends a dot that makes the full trip (see "the strings")
-  bool collarOnPressure;  // the collar is dark except under aftertouch (see "the collar")
+  bool collarOnPressure;  // the collar is dark except under aftertouch, when it is one solid colour (see "the collar")
   bool shouldersOnChord;  // the shoulders come alive while four or more keys are held (see "the shoulders")
   bool sparkleOnJoystick; // joystick up makes everything but the collar sparkle (see "sparkle from the joystick")
   bool rain;              // a look of its own, and the fields above do not apply (see "the Purple Rain preset")
@@ -394,10 +394,15 @@ void addOrganWash(Colour rows[], uint32_t now, float elapsedMs) {
 // In a preset with collarOnPressure all of that waits for aftertouch: the
 // collar is dark while you simply play. Press down harder on held keys and,
 // once the pressure reaches COLLAR_PRESSURE_ON, the collar opens: it comes
-// up quickly and shows the bands as above. It stays open while the pressure
-// wavers, and closes when the pressure is back at 0, falling away more
-// slowly than it came. It also closes when no key is held any more, in case
-// the keyboard's last pressure message was not a 0.
+// up quickly, the whole of it in one solid colour at COLLAR_LEVEL, however
+// many notes are sounding and however hard they were struck. The colour is
+// picked at random each time it opens, the way the shoulders pick theirs: a
+// pure colour of the wheel, at least a quarter of the wheel away from the
+// last one; pitch bend and vibrato do not turn it. (Until 10 Dec 2026 it
+// showed the bands as above; Mike wanted one solid colour.) It stays open
+// while the pressure wavers, and closes when the pressure is back at 0,
+// falling away more slowly than it came. It also closes when no key is held
+// any more, in case the keyboard's last pressure message was not a 0.
 //
 // The strip: 160 pixels a metre, WS2812B, green-red-blue order like the
 // lapels, input at the socket end. On the bench it is still the whole uncut
@@ -493,17 +498,32 @@ void drawCollar(uint32_t now) {
     count++;
   }
 
-  // A collar that waits for aftertouch shows nothing while it is closed.
+  // A collar that waits for aftertouch shows nothing while it is closed, and
+  // one solid colour while it is open: a new one each time it opens, 64 to
+  // 192 steps round the 256-step wheel from the last (as the shoulders do).
   const bool waits = PRESETS[presetNow].collarOnPressure;
   if (!keyHeld) collarOpen = false;
   const bool closed = waits && !collarOpen;
+  const bool solid = waits && collarOpen;
+  static bool wasSolid = false;
+  static uint8_t solidHue = (uint8_t)random(256);
+  if (solid && !wasSolid) solidHue += (uint8_t)random(64, 193);
+  wasSolid = solid;
   if (closed) count = 0;
 
-  // Each band's colour at its note's level.
   Colour bands[COLLAR_HALF];
-  for (uint8_t band = 0; band < count; band++) {
-    bands[band] = {0, 0, 0};
-    addColour(bands[band], colourOfNote(notes[band], steadyShift), COLLAR_LEVEL * weights[band]);
+  if (solid) {
+    // One band, the whole collar, at one level.
+    const CRGB pure = CHSV(solidHue, 255, 255);
+    count = 1;
+    bands[0] = {0, 0, 0};
+    addColour(bands[0], {(float)pure.r, (float)pure.g, (float)pure.b}, COLLAR_LEVEL);
+  } else {
+    // Each band's colour at its note's level.
+    for (uint8_t band = 0; band < count; band++) {
+      bands[band] = {0, 0, 0};
+      addColour(bands[band], colourOfNote(notes[band], steadyShift), COLLAR_LEVEL * weights[band]);
+    }
   }
 
   // The vibrato swing. The fading below is too slow to follow six swings a
@@ -511,7 +531,9 @@ void drawCollar(uint32_t now) {
   // the swing and each pixel's colour is turned afterwards. Turning a colour
   // is a rotation about the grey line (red = green = blue), which keeps red +
   // green + blue the same. These are that rotation's three numbers.
-  const float angle = vibratoNow * TWO_PI / 256.0f;
+  // (A collar that waits for aftertouch only ever shows its solid colour,
+  // which the swing does not turn.)
+  const float angle = waits ? 0.0f : vibratoNow * TWO_PI / 256.0f;
   const float third = (1.0f - cosf(angle)) / 3.0f;
   const float lean = sinf(angle) * 0.57735f;  // 1 / square root of 3
   const float keepPart = cosf(angle) + third;

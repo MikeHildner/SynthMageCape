@@ -31,8 +31,9 @@
 //     colours swinging          joystick up (controller 1, vibrato): the
 //                               further up, the wider the swing
 //     collar dark, then glowing in the Default preset: dark while you play,
-//                               glowing while held keys are pressed down
-//                               harder (aftertouch, Channel Pressure)
+//                               one solid colour, random each time, while
+//                               held keys are pressed down harder
+//                               (aftertouch, Channel Pressure)
 //     sparkle everywhere but    in the Default preset: joystick up; more
 //     the collar                the further it is pushed
 //     shoulders fully lit       in the Default preset: four or more keys
