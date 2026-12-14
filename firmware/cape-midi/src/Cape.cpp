@@ -89,6 +89,7 @@ struct Preset {
   bool finale;            // everything lit and moving on top of the rest (see "the Finale preset")
   bool tour;              // a look of its own, for the Demo preset's first scene (see drawTour)
   bool demo;              // the cape plays itself, through a list of scenes (see "the Demo preset")
+  bool patriot;           // red, white and blue only, whatever the fields above light (see "The Patriot preset")
 };
 // Retired 10 Dec 2026 (see Cape.h). Its code is all still here, and the Demo
 // preset shows it as one of its scenes. To have it as a preset again, add
@@ -100,6 +101,7 @@ const Preset PRESETS[] = {
     {"Default", 128, false, true, true, true, true, false, false},
     {"Roll With The Changes", 96, true, false, false, false, false, false, false},  // 96 is C7 (60 is C4)
     {"Finale", 128, true, true, false, true, true, false, true},
+    {"The Patriot", 128, false, true, true, true, true, false, false, false, false, true},
     // Its own fields are those of Default and hardly matter: each scene brings its look.
     {"Demo", 128, false, true, true, true, true, false, false, false, true},
 };
@@ -211,6 +213,11 @@ void updateHueShift(uint32_t now) {
   // round the colour wheel.
   steadyShift = (uint8_t)(int)lroundf(bendShift);
   hueShift = (uint8_t)(int)lroundf(bendShift + vibratoNow);
+  if (look().patriot) {  // red, white and blue stay what they are
+    vibratoNow = 0;
+    steadyShift = 0;
+    hueShift = 0;
+  }
 }
 
 // A colour in red, green and blue, 0-255 each, kept as fractions while several
@@ -219,8 +226,34 @@ struct Colour {
   float r, g, b;
 };
 
+// ---- The Patriot preset
+//
+// Red, white and blue, and no other colour. The cape does what it does in
+// Default, in those three:
+//
+//     keys        Each key struck takes the next of the three in turn: red,
+//                 white, blue, red... whichever key it is. So a run of notes
+//                 and a chord both show all three. Its ripple on the lapels,
+//                 its dot on the strings and its wavefront on the shoulders
+//                 are that colour.
+//     shoulders   Four or more keys held: each shoulder is a tricolour, red
+//                 at the neck, white, blue at the edge.
+//     collar      Dark, until held keys are pressed harder (aftertouch):
+//                 then a tricolour on each side, red at the collar bottom,
+//                 white, blue at the back of the neck.
+//     sparkle     On chords, and with the joystick up everywhere but the
+//                 collar, as in Default, each sparkle one of the three.
+//
+// Pitch bend and vibrato do not turn the colours: red stays red. The white is
+// held well under full and a little warm. All three channels at full would
+// be three times the light of the red beside it, and look blue-white.
+const Colour PATRIOT_COLOURS[3] = {{255, 0, 0}, {150, 135, 110}, {0, 32, 255}};
+uint8_t patriotColourOfNote[128];  // 0-2, index into PATRIOT_COLOURS: given to each key as it is struck
+uint8_t patriotNext = 0;           // the colour the next key struck will take
+
 // The colour of a note at full level. `shift` turns it round the wheel.
 Colour colourOfNote(uint8_t note, uint8_t shift) {
+  if (look().patriot) return PATRIOT_COLOURS[patriotColourOfNote[note & 0x7F]];
   uint8_t hue = BASE_HUE;
   uint8_t saturation = BASE_SATURATION;
   float gain = COLOUR_GAIN;
@@ -322,7 +355,11 @@ void sparklePatch(CRGB* leds, float* levels, uint8_t* hues, uint8_t count, float
       continue;
     }
     const uint8_t value = (uint8_t)(255 * level);
-    if (LOOK == Look::NoteNames) {
+    if (look().patriot) {
+      // One of the three, picked by the sparkle's own number.
+      const Colour& colour = PATRIOT_COLOURS[hues[i] % 3];
+      leds[i] += CRGB((uint8_t)(colour.r * level), (uint8_t)(colour.g * level), (uint8_t)(colour.b * level));
+    } else if (LOOK == Look::NoteNames) {
       leds[i] += CHSV((uint8_t)(hues[i] + hueShift), SPARKLE_SATURATION_COLOUR, value);
     } else {
       leds[i] += CHSV((uint8_t)(BASE_HUE + hueShift), SPARKLE_SATURATION, value);
@@ -523,7 +560,14 @@ void drawCollar(uint32_t now) {
   if (closed) count = 0;
 
   Colour bands[COLLAR_HALF];
-  if (solid) {
+  if (solid && look().patriot) {
+    // Three bands a side: red at the collar bottom, white, blue at the back.
+    count = 3;
+    for (uint8_t band = 0; band < 3; band++) {
+      bands[band] = {0, 0, 0};
+      addColour(bands[band], PATRIOT_COLOURS[band], COLLAR_LEVEL);
+    }
+  } else if (solid) {
     // One band, the whole collar, at one level.
     const CRGB pure = CHSV(solidHue, 255, 255);
     count = 1;
@@ -899,7 +943,10 @@ void updateShoulderGlow(uint32_t now, float elapsedMs) {
   const float release = 1.0f - expf(-elapsedMs / SHOULDER_ALIVE_RELEASE_MS);
   for (uint8_t row = 0; row < SHOULDER_ROWS; row++) {
     Colour target = {0, 0, 0};
-    if (alive) addColour(target, colour, SHOULDER_ALIVE_LEVEL);
+    // (The Patriot: a tricolour, red at the neck, white, blue at the edge.)
+    if (alive) {
+      addColour(target, look().patriot ? PATRIOT_COLOURS[row * 3 / SHOULDER_ROWS] : colour, SHOULDER_ALIVE_LEVEL);
+    }
     Colour& shown = shoulderGlow[row];
     const bool rising = target.r + target.g + target.b > shown.r + shown.g + shown.b;
     const float step = rising ? attack : release;
@@ -1384,6 +1431,8 @@ void drawFinale(uint32_t now) {
 //     Roll With The Changes  that preset: organ keys, and a piano under the
 //                            sustain pedal
 //     Purple Rain            the retired preset: rain, a chord, a downpour
+//     The Patriot            that preset: a run of notes, a chord held and
+//                            pressed harder, then the joystick up
 //     Finale                 that preset: left alone for a moment, then
 //                            played hard
 const uint32_t DEMO_SCENE_MS = 18000;
@@ -1464,6 +1513,27 @@ void demoChangesControls(uint32_t t) { capePedal(t % 8000 < 6500 ? 127 : 0); }
 // Purple Rain: a downpour in the second half.
 void demoRainControls(uint32_t t) { capeModulation((uint8_t)(127 * demoRise(t, 10000, 15500))); }
 
+const DemoNote DEMO_PATRIOT[] = {
+    {0, 36, 104, 170}, {220, 43, 104, 170}, {440, 48, 104, 170}, {660, 52, 104, 170}, {880, 55, 104, 170},
+    {1100, 60, 104, 170}, {1320, 64, 104, 170}, {1540, 67, 104, 170}, {1760, 72, 104, 170},
+    {1980, 76, 104, 170}, {2200, 79, 104, 170}, {2420, 84, 104, 170}, {2640, 88, 104, 170},
+    {2860, 91, 104, 170}, {3080, 96, 104, 170}, {4700, 36, 108, 4600}, {4745, 43, 106, 4600},
+    {4790, 48, 104, 4600}, {4835, 55, 102, 4600}, {4880, 60, 100, 4600}, {4925, 64, 98, 4600},
+    {4970, 67, 96, 4600}, {9900, 84, 110, 150}, {10160, 60, 110, 150}, {10420, 72, 110, 150},
+    {10680, 48, 110, 150}, {10940, 79, 110, 150}, {11200, 55, 110, 150}, {11460, 67, 110, 150},
+    {11720, 91, 110, 150}, {11980, 84, 110, 150}, {12240, 60, 110, 150}, {12500, 72, 110, 150},
+    {12760, 48, 110, 150}, {13020, 79, 110, 150}, {13280, 55, 110, 150}, {13540, 67, 110, 150},
+    {13800, 91, 110, 150}, {14060, 84, 110, 150}, {14320, 60, 110, 150}, {14580, 72, 110, 150},
+    {14840, 48, 110, 150}, {15100, 79, 110, 150}, {15360, 55, 110, 150}, {15620, 67, 110, 150},
+    {15880, 91, 110, 150},
+};
+
+// The Patriot: a lean into the chord, then the joystick up for the last part.
+void demoPatriotControls(uint32_t t) {
+  capeChannelPressure(t >= 6500 && t < 9000 ? 70 : 0);
+  capeModulation((uint8_t)(127 * demoRise(t, 10000, 16400)));
+}
+
 // Finale: the pedal down once the playing starts, which keeps it worked up.
 void demoFinaleControls(uint32_t t) { capePedal(t >= 3500 ? 127 : 0); }
 
@@ -1475,6 +1545,8 @@ const DemoScene DEMO_SCENES[] = {
     {"Bend and vibrato", &PRESETS[0], DEMO_NOTES(DEMO_JOYSTICK), 1680, 300, demoJoystickControls},
     {"Roll With The Changes", &PRESETS[1], DEMO_NOTES(DEMO_CHANGES), 8000, 300, demoChangesControls},
     {"Purple Rain", &PURPLE_RAIN, DEMO_NOTES(DEMO_RAIN), 6000, 1500, demoRainControls},
+    // Played once through: its loop is as long as the scene.
+    {"The Patriot", &PRESETS[3], DEMO_NOTES(DEMO_PATRIOT), 18000, 300, demoPatriotControls},
     {"Finale", &PRESETS[2], DEMO_NOTES(DEMO_FINALE), 2000, 3500, demoFinaleControls},
 };
 #undef DEMO_NOTES
@@ -1759,6 +1831,10 @@ void capeNoteOn(uint8_t note, uint8_t velocity) {
   note &= 0x7F;
   heldVelocity[note] = velocity;
   sustainLevel[note] = 0;  // struck again: the key's own glow takes over
+  if (look().patriot) {  // the next of red, white and blue
+    patriotColourOfNote[note] = patriotNext;
+    patriotNext = (patriotNext + 1) % 3;
+  }
   if (look().rain) {  // no ripple: a raindrop
     rainStrike(note, velocity);
     return;

@@ -91,14 +91,28 @@ const Look LOOK = Look::NoteNames;
 //            brighter, faster, with sparkle. Inside the same
 //            brightness ceiling. See "the Finale preset" in Cape.cpp.
 //
-//     4  "Demo"
+//     4  "The Patriot"
+//            Red, white and blue, and no other colour. What the cape
+//            does in Default, in those three: each key struck takes
+//            the next of them in turn, for its ripple, its dot on the
+//            strings and its wavefront on the shoulders. Four or more
+//            keys held make each shoulder a tricolour (red at the
+//            neck, white, blue at the edge). Aftertouch opens the
+//            collar as a tricolour on each side (red at the collar
+//            bottom, white, blue at the back of the neck). Chords and
+//            joystick up sparkle in the three colours. Pitch bend and
+//            vibrato do not turn the colours. See "The Patriot
+//            preset" in Cape.cpp.
+//
+//     5  "Demo"
 //            For showing the cape with no keyboard there (made for a
-//            meeting with a costume designer, Dec 2026). The cape
-//            plays itself: seven scenes of 18 seconds each, round and
+//            meeting with a costume designer, 21 Dec 2026). The cape
+//            plays itself: eight scenes of 18 seconds each, round and
 //            round. First each part lights in turn (strings, lapels,
 //            shoulders, collar); then Default is played three ways
 //            (single notes; chords and aftertouch; bend and vibrato);
-//            then Roll With The Changes, Purple Rain and Finale. The
+//            then Roll With The Changes, Purple Rain, The Patriot and
+//            Finale. The
 //            notes go in as a keyboard's would, so it shows what the
 //            cape really does. It needs no keyboard connected, and
 //            does not blink blue for the lack of one. It is in button
