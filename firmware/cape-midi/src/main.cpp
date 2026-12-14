@@ -579,7 +579,9 @@ void loop() {
     printMessage(message);
   }
   // A dropped connection can swallow Note Offs; do not leave keys stuck down.
-  if (linkState != LinkState::Connected) capeAllNotesOff();
+  // (Not in the Demo preset: the keys held there are the demo's own, and it
+  // runs with no keyboard connected.)
+  if (linkState != LinkState::Connected && !capeDemoRunning()) capeAllNotesOff();
 
   static uint32_t reportedDrops = 0;
   if (droppedMessages != reportedDrops) {

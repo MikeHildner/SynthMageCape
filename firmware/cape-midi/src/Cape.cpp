@@ -87,17 +87,28 @@ struct Preset {
   bool sparkleOnJoystick; // joystick up makes everything but the collar sparkle (see "sparkle from the joystick")
   bool rain;              // a look of its own, and the fields above do not apply (see "the Purple Rain preset")
   bool finale;            // everything lit and moving on top of the rest (see "the Finale preset")
+  bool tour;              // a look of its own, for the Demo preset's first scene (see drawTour)
+  bool demo;              // the cape plays itself, through a list of scenes (see "the Demo preset")
 };
+// Retired 10 Dec 2026 (see Cape.h). Its code is all still here, and the Demo
+// preset shows it as one of its scenes. To have it as a preset again, add
+// PURPLE_RAIN to PRESETS where it should come in the order.
+const Preset PURPLE_RAIN = {"Purple Rain", 128, true, false, false, false, false, true, false};
+// The look of the Demo preset's first scene. Not a preset.
+const Preset TOUR = {"The parts", 128, false, false, false, false, false, false, false, true};
 const Preset PRESETS[] = {
     {"Default", 128, false, true, true, true, true, false, false},
     {"Roll With The Changes", 96, true, false, false, false, false, false, false},  // 96 is C7 (60 is C4)
     {"Finale", 128, true, true, false, true, true, false, true},
-    // Retired 10 Dec 2026 (see Cape.h). Its code is all still here; put this
-    // line back, where it should come in the order, to have it again:
-    // {"Purple Rain", 128, true, false, false, false, false, true, false},
+    // Its own fields are those of Default and hardly matter: each scene brings its look.
+    {"Demo", 128, false, true, true, true, true, false, false, false, true},
 };
 const uint8_t PRESET_COUNT = sizeof(PRESETS) / sizeof(PRESETS[0]);
 uint8_t presetNow = 0;         // index into PRESETS
+// The look being drawn: the preset in use, or in the Demo preset the look of
+// the scene it has reached. Everything that draws asks look(), not PRESETS.
+const Preset* lookNow = &PRESETS[0];
+const Preset& look() { return *lookNow; }
 Preferences settings;          // the cape's small permanent store: survives power off
 
 // ---- brightness (button three) and lights off (button one)
@@ -136,7 +147,7 @@ void startSignal(uint8_t bars, const CRGB& colour) {
 }
 float finaleEnergy = 0;        // the Finale preset: how worked up it is, 0..1 (see "the Finale preset")
 
-bool isOrganNote(uint8_t note) { return note >= PRESETS[presetNow].organFromNote; }
+bool isOrganNote(uint8_t note) { return note >= look().organFromNote; }
 
 float rowOfNote(uint8_t note) {
   if (note <= LOWEST_NOTE) return 0;
@@ -323,8 +334,8 @@ void sparklePatch(CRGB* leds, float* levels, uint8_t* hues, uint8_t count, float
 // sparkle; 0 in any other. In the Finale preset its energy counts as well,
 // whichever is more.
 float sparkleFromJoystick() {
-  if (!PRESETS[presetNow].sparkleOnJoystick) return 0;
-  return PRESETS[presetNow].finale ? fmaxf(vibratoDepth, finaleEnergy) : vibratoDepth;
+  if (!look().sparkleOnJoystick) return 0;
+  return look().finale ? fmaxf(vibratoDepth, finaleEnergy) : vibratoDepth;
 }
 
 void drawSparkle(uint8_t notesSounding, float elapsedMs) {
@@ -344,7 +355,7 @@ void drawSparkle(uint8_t notesSounding, float elapsedMs) {
 void addOrganWash(Colour rows[], uint32_t now, float elapsedMs) {
   Colour mix = {0, 0, 0};
   float total = 0;
-  for (uint8_t note = PRESETS[presetNow].organFromNote; note < 128; note++) {
+  for (uint8_t note = look().organFromNote; note < 128; note++) {
     float& level = organLevel[note];
     const float target = heldVelocity[note] > 0 ? 1.0f : 0.0f;
     if (level == target) {
@@ -501,7 +512,7 @@ void drawCollar(uint32_t now) {
   // A collar that waits for aftertouch shows nothing while it is closed, and
   // one solid colour while it is open: a new one each time it opens, 64 to
   // 192 steps round the 256-step wheel from the last (as the shoulders do).
-  const bool waits = PRESETS[presetNow].collarOnPressure;
+  const bool waits = look().collarOnPressure;
   if (!keyHeld) collarOpen = false;
   const bool closed = waits && !collarOpen;
   const bool solid = waits && collarOpen;
@@ -674,7 +685,7 @@ void bookRunner(Runner (&list)[RUNNER_SLOTS], uint8_t note, float travelMs, floa
 // the one going down becomes a dot on the string, the one going up becomes a
 // wavefront on the shoulder.
 void launchRunners(uint8_t note, float row, float strength, uint32_t struckMs) {
-  bookRunner(runners, note, row / RIPPLE_ROWS_PER_MS, strength, struckMs, PRESETS[presetNow].dotsFullTrip);
+  bookRunner(runners, note, row / RIPPLE_ROWS_PER_MS, strength, struckMs, look().dotsFullTrip);
   bookRunner(shoulderRunners, note, ((ROWS - 1) - row) / RIPPLE_ROWS_PER_MS, strength, struckMs, false);
 }
 
@@ -686,7 +697,7 @@ void strandsDark() {
 void drawStrands(uint32_t now) {
   // How much of a dot is left at the end of its life: nothing, or with
   // dotsFullTrip enough to be seen all the way.
-  const float endLevel = PRESETS[presetNow].dotsFullTrip ? RUNNER_FULL_TRIP_END : 0.0f;
+  const float endLevel = look().dotsFullTrip ? RUNNER_FULL_TRIP_END : 0.0f;
   Colour lights[STRAND_LIGHTS] = {};
   for (Runner& runner : runners) {
     if (!runner.active) continue;
@@ -762,7 +773,7 @@ void drawNotes(uint32_t now) {
   // (lapelGlow). Without it a held key shows nothing here once its ripple has
   // gone, and neither does a note the pedal holds: a glow that came on as
   // the key was let go would look wrong. (Organ keys wash instead.)
-  const bool glow = PRESETS[presetNow].lapelGlow;
+  const bool glow = look().lapelGlow;
   for (uint8_t note = 0; note < 128; note++) {
     if (heldVelocity[note] == 0) continue;
     notesSounding++;
@@ -858,7 +869,7 @@ void shouldersDark() {
 
 // Moves the chord glow one frame on.
 void updateShoulderGlow(uint32_t now, float elapsedMs) {
-  if (!PRESETS[presetNow].shouldersOnChord) {
+  if (!look().shouldersOnChord) {
     memset(shoulderGlow, 0, sizeof(shoulderGlow));
     return;
   }
@@ -1345,6 +1356,262 @@ void drawFinale(uint32_t now) {
   }
 }
 
+// ---- the Demo preset
+//
+// For showing the cape with no keyboard there: it plays itself. The preset
+// runs through a list of scenes, DEMO_SCENE_MS each, and starts again. A
+// scene is a look (a preset's, or one of the two kept only for this) and a
+// short loop of notes with the controllers moved as a player would move
+// them. The notes go in through capeNoteOn and the rest, exactly as a
+// keyboard's would, so what shows is what the cape does when it is played.
+// For the last DEMO_TAIL_MS of a scene nothing new is played and every key is
+// let go, so the lights settle before the next scene starts.
+//
+// It runs whether or not a keyboard is connected (without one, the hem row
+// does not blink blue in this preset). A keyboard that is connected can be
+// played along with it; its pedal and joystick are overruled by the demo's.
+// It sets no brightness: the ceiling and button three apply as always.
+//
+// The scenes:
+//     The parts              each part of the cape lights in turn, from the
+//                            ground up: strings, lapels, shoulders, collar;
+//                            then all four together, turning colour slowly
+//     Single notes           Default: single keys up and down the keyboard
+//     Chords                 Default: big chords held (the shoulders, the
+//                            chord sparkle), then pressed harder (the collar)
+//     Bend and vibrato       Default: the same note in four octaves, with
+//                            pitch bend and then the joystick pushed up
+//     Roll With The Changes  that preset: organ keys, and a piano under the
+//                            sustain pedal
+//     Purple Rain            the retired preset: rain, a chord, a downpour
+//     Finale                 that preset: left alone for a moment, then
+//                            played hard
+const uint32_t DEMO_SCENE_MS = 18000;
+const uint32_t DEMO_TAIL_MS = 1500;
+
+struct DemoNote {
+  uint16_t atMs;    // into the loop
+  uint8_t note;
+  uint8_t velocity;
+  uint16_t holdMs;  // key down this long
+};
+
+struct DemoScene {
+  const char* name;
+  const Preset* look;
+  const DemoNote* notes;  // in order of atMs; nullptr for none
+  uint8_t noteCount;
+  uint16_t loopMs;        // the notes repeat this often
+  uint16_t firstMs;       // and start this far into the scene
+  void (*controls)(uint32_t sceneMs);  // moves pedal, joystick and pressure; nullptr for none
+};
+
+// 0 before `from` and after `to`, 1 halfway, straight lines between.
+float demoRise(uint32_t t, uint32_t from, uint32_t to) {
+  if (t <= from || t >= to) return 0;
+  const float part = (float)(t - from) / (to - from);
+  return part < 0.5f ? 2 * part : 2 * (1 - part);
+}
+
+const DemoNote DEMO_SINGLE_NOTES[] = {
+    {0, 36, 96, 180}, {230, 43, 84, 180}, {460, 50, 104, 180}, {690, 57, 90, 180}, {920, 64, 110, 180},
+    {1150, 71, 88, 180}, {1380, 78, 100, 180}, {1610, 85, 92, 180}, {1840, 92, 112, 180}, {2070, 99, 98, 180},
+    {2300, 96, 90, 180}, {2530, 89, 110, 180}, {2760, 82, 88, 180}, {2990, 75, 100, 180}, {3220, 68, 92, 180},
+    {3450, 61, 112, 180}, {3680, 54, 98, 180}, {3910, 47, 96, 180}, {4140, 40, 84, 180},
+};
+const DemoNote DEMO_CHORDS[] = {
+    {0, 36, 104, 3300}, {45, 48, 102, 3300}, {90, 55, 100, 3300}, {135, 60, 98, 3300}, {180, 64, 96, 3300},
+    {225, 67, 94, 3300}, {4500, 33, 108, 3300}, {4545, 45, 106, 3300}, {4590, 52, 104, 3300},
+    {4635, 57, 102, 3300}, {4680, 60, 100, 3300}, {4725, 64, 98, 3300}, {4770, 69, 96, 3300},
+};
+const DemoNote DEMO_JOYSTICK[] = {
+    {0, 48, 100, 220}, {280, 60, 100, 220}, {560, 72, 100, 220}, {840, 84, 100, 220}, {1120, 72, 100, 220},
+    {1400, 60, 100, 220},
+};
+const DemoNote DEMO_CHANGES[] = {
+    {0, 96, 100, 2800}, {300, 40, 96, 300}, {700, 47, 96, 300}, {1100, 52, 96, 300}, {1500, 56, 96, 300},
+    {1900, 59, 96, 300}, {2300, 64, 96, 300}, {3000, 101, 100, 2800}, {3300, 45, 96, 300},
+    {3700, 52, 96, 300}, {4100, 57, 96, 300}, {4500, 61, 96, 300}, {4900, 64, 96, 300}, {5300, 69, 96, 300},
+};
+const DemoNote DEMO_RAIN[] = {
+    {0, 45, 80, 4500}, {40, 52, 80, 4500}, {80, 57, 80, 4500}, {120, 60, 80, 4500}, {600, 76, 112, 150},
+    {1500, 81, 112, 150}, {2100, 84, 112, 150}, {3000, 88, 112, 150}, {3600, 79, 112, 150},
+};
+const DemoNote DEMO_FINALE[] = {
+    {0, 43, 118, 900}, {0, 50, 118, 900}, {0, 59, 118, 900}, {5, 36, 116, 110}, {129, 48, 116, 110},
+    {253, 55, 116, 110}, {377, 60, 116, 110}, {501, 64, 116, 110}, {625, 67, 116, 110}, {749, 72, 116, 110},
+    {873, 76, 116, 110}, {997, 79, 116, 110}, {1121, 84, 116, 110}, {1245, 79, 116, 110},
+    {1369, 76, 116, 110}, {1493, 72, 116, 110}, {1617, 67, 116, 110}, {1741, 64, 116, 110},
+    {1865, 60, 116, 110},
+};
+
+// Chords: lean into each chord a second and a half after it is struck.
+void demoChordControls(uint32_t t) {
+  const uint32_t in = t % 4500;
+  capeChannelPressure(in >= 1500 && in < 3000 ? 70 : 0);
+}
+
+// Bend and vibrato: the pitch bent up and down twice, then the joystick
+// pushed slowly all the way up and let back.
+void demoJoystickControls(uint32_t t) {
+  capeBend(t < 9000 ? (int)(8191 * sinf(TWO_PI * t / 4500.0f)) : 0);
+  capeModulation((uint8_t)(127 * demoRise(t, 9500, 16000)));
+}
+
+// Roll With The Changes: the sustain pedal down for most of each loop.
+void demoChangesControls(uint32_t t) { capePedal(t % 8000 < 6500 ? 127 : 0); }
+
+// Purple Rain: a downpour in the second half.
+void demoRainControls(uint32_t t) { capeModulation((uint8_t)(127 * demoRise(t, 10000, 15500))); }
+
+// Finale: the pedal down once the playing starts, which keeps it worked up.
+void demoFinaleControls(uint32_t t) { capePedal(t >= 3500 ? 127 : 0); }
+
+#define DEMO_NOTES(list) list, (uint8_t)(sizeof(list) / sizeof(list[0]))
+const DemoScene DEMO_SCENES[] = {
+    {"The parts", &TOUR, nullptr, 0, 0, 0, nullptr},
+    {"Single notes", &PRESETS[0], DEMO_NOTES(DEMO_SINGLE_NOTES), 4600, 300, nullptr},
+    {"Chords", &PRESETS[0], DEMO_NOTES(DEMO_CHORDS), 9000, 300, demoChordControls},
+    {"Bend and vibrato", &PRESETS[0], DEMO_NOTES(DEMO_JOYSTICK), 1680, 300, demoJoystickControls},
+    {"Roll With The Changes", &PRESETS[1], DEMO_NOTES(DEMO_CHANGES), 8000, 300, demoChangesControls},
+    {"Purple Rain", &PURPLE_RAIN, DEMO_NOTES(DEMO_RAIN), 6000, 1500, demoRainControls},
+    {"Finale", &PRESETS[2], DEMO_NOTES(DEMO_FINALE), 2000, 3500, demoFinaleControls},
+};
+#undef DEMO_NOTES
+const uint8_t DEMO_SCENE_COUNT = sizeof(DEMO_SCENES) / sizeof(DEMO_SCENES[0]);
+
+uint8_t demoScene = 0;
+uint32_t demoSceneStartMs = 0;
+uint8_t demoNext = 0;         // the next note of the loop to play
+uint32_t demoLoopBaseMs = 0;  // where the loop now playing started, into the scene
+uint32_t demoOffAtMs[128];    // when the demo lets each key go; 0 = it is not holding it
+
+void demoStartScene(uint32_t now, uint8_t scene) {
+  capeAllNotesOff();
+  memset(demoOffAtMs, 0, sizeof(demoOffAtMs));
+  demoScene = scene;
+  demoSceneStartMs = now;
+  demoNext = 0;
+  demoLoopBaseMs = DEMO_SCENES[scene].firstMs;
+  lookNow = DEMO_SCENES[scene].look;
+}
+
+// Plays the demo up to now. Call once a frame, before drawing.
+void demoStep(uint32_t now) {
+  if (now - demoSceneStartMs >= DEMO_SCENE_MS) demoStartScene(now, (demoScene + 1) % DEMO_SCENE_COUNT);
+  const DemoScene& scene = DEMO_SCENES[demoScene];
+  lookNow = scene.look;
+  const uint32_t t = now - demoSceneStartMs;
+  const bool tail = t >= DEMO_SCENE_MS - DEMO_TAIL_MS;
+
+  // Keys whose time is up; in the tail, all of them.
+  for (uint8_t note = 0; note < 128; note++) {
+    if (demoOffAtMs[note] == 0) continue;
+    if (tail || (int32_t)(now - demoOffAtMs[note]) >= 0) {
+      capeNoteOff(note);
+      demoOffAtMs[note] = 0;
+    }
+  }
+  if (tail) {
+    capePedal(0);
+    capeBend(0);
+    capeModulation(0);
+    capeChannelPressure(0);
+    return;
+  }
+
+  // The notes that have come due.
+  while (scene.noteCount > 0 && scene.loopMs > 0) {
+    const DemoNote& next = scene.notes[demoNext];
+    if (demoLoopBaseMs + next.atMs > t) break;
+    capeNoteOn(next.note, next.velocity);
+    demoOffAtMs[next.note] = now + next.holdMs;
+    if (demoOffAtMs[next.note] == 0) demoOffAtMs[next.note] = 1;  // 0 means "not holding"
+    if (++demoNext == scene.noteCount) {
+      demoNext = 0;
+      demoLoopBaseMs += scene.loopMs;
+    }
+  }
+  if (scene.controls != nullptr) scene.controls(t);
+}
+
+// "The parts": the look of the demo's first scene, and nothing to do with
+// what is played. Each part of the cape in turn fills with its own colour
+// along its length, holds, and fades; then all four come up together and turn
+// slowly round the colour wheel. The order and the directions are the way the
+// Finale's stream runs: down the outer line of each string and up its front
+// edge, up the lapels, in along the shoulders from edge to neck, and round
+// the collar from its two bottoms to the back of the neck.
+const uint32_t TOUR_PART_MS = 3000;     // each part's turn
+const float TOUR_FILL_MS = 1000;        // it fills in this time
+const uint32_t TOUR_HOLD_MS = 2200;     // and starts to fade this far into its turn
+const uint32_t TOUR_ALL_OUT_MS = 16300; // all together: from the end of the last turn until this, into the scene
+const float TOUR_ALL_IN_MS = 800;       // coming up this fast
+const float TOUR_ALL_FADE_MS = 1200;    // and fading this fast
+const float TOUR_TURN_STEPS_PER_MS = 128.0f / 4300;  // half the colour wheel while all are lit
+const uint8_t TOUR_HUE[4] = {128, 224, 32, 192};          // strings aqua, lapels pink, shoulders orange, collar purple
+const float TOUR_LEVEL[4] = {0.70f, 0.40f, 0.40f, 0.30f}; // 0..1 of the ceiling; the collar the quietest, as ever
+
+void drawTour(uint32_t now) {
+  const uint32_t t = now - demoSceneStartMs;
+  const uint32_t allFromMs = 4 * TOUR_PART_MS;
+  float all = 0;  // 0..1, all four together
+  uint8_t turn = 0;
+  if (t >= allFromMs) {
+    const float in = fminf(1.0f, (t - allFromMs) / TOUR_ALL_IN_MS);
+    const float out = t < TOUR_ALL_OUT_MS ? 1.0f : fmaxf(0.0f, 1.0f - (t - TOUR_ALL_OUT_MS) / TOUR_ALL_FADE_MS);
+    all = in * out;
+    turn = (uint8_t)(uint32_t)((t - allFromMs) * TOUR_TURN_STEPS_PER_MS);
+  }
+  // The colour of a place in part `which` (0 strings, 1 lapels, 2 shoulders,
+  // 3 collar); `along` is 0 where the part starts to fill and 1 where it ends.
+  auto colourAt = [&](uint8_t which, float along) -> Colour {
+    float amount = all;
+    const uint32_t from = which * TOUR_PART_MS;
+    if (t >= from && t < from + TOUR_PART_MS) {
+      const uint32_t z = t - from;
+      // The edge of the fill passes each place over a fifth of the length.
+      const float fill = fminf(1.0f, fmaxf(0.0f, (z / TOUR_FILL_MS * 1.2f - along) / 0.2f));
+      const float fade = z < TOUR_HOLD_MS ? 1.0f : 1.0f - (float)(z - TOUR_HOLD_MS) / (TOUR_PART_MS - TOUR_HOLD_MS);
+      amount = fmaxf(amount, fill * fade);
+    }
+    const CRGB pure = CHSV((uint8_t)(TOUR_HUE[which] + turn), 255, 255);
+    amount *= TOUR_LEVEL[which];
+    return {pure.r * amount, pure.g * amount, pure.b * amount};
+  };
+
+  for (uint8_t light = 0; light < STRAND_LIGHTS; light++) {
+    CRGB colour = CRGB::Black;
+    if (strandLightShows(light)) {
+      colour = toLeds(colourAt(0, (float)(STRAND_PATH_LIGHTS - 1 - light) / (STRAND_PATH_LIGHTS - 1)));
+    }
+    lapelOne[LEDS_PER_LAPEL + light] = colour;
+    lapelTwo[LEDS_PER_LAPEL + light] = colour;
+  }
+  for (uint8_t row = 0; row < ROWS; row++) setRow(row, toLeds(colourAt(1, (float)row / (ROWS - 1))));
+  for (uint8_t row = 0; row < SHOULDER_ROWS; row++) {
+    const CRGB colour = toLeds(colourAt(2, (float)(SHOULDER_ROWS - 1 - row) / (SHOULDER_ROWS - 1)));
+    for (uint8_t shoulder = 0; shoulder < 2; shoulder++) {
+      CRGB* leds = shoulders + shoulder * LEDS_PER_SHOULDER;
+      leds[row] = colour;
+      leds[LEDS_PER_SHOULDER - 1 - row] = colour;
+    }
+  }
+  // The collar, dithered as in drawCollar: see the note above ditheredChannel.
+  static const float THRESHOLD[2][2] = {{0.125f, 0.625f}, {0.875f, 0.375f}};
+  static uint8_t frame = 0;
+  frame ^= 1;
+  for (uint16_t i = 0; i < COLLAR_HALF; i++) {
+    const Colour colour = colourAt(3, (float)i / (COLLAR_HALF - 1));
+    const uint16_t pixels[2] = {i, (uint16_t)(COLLAR_PIXELS - 1 - i)};
+    for (const uint16_t pixel : pixels) {
+      const float threshold = THRESHOLD[pixel & 1][frame];
+      collar[pixel] = CRGB(ditheredChannel(colour.r, threshold), ditheredChannel(colour.g, threshold),
+                           ditheredChannel(colour.b, threshold));
+    }
+  }
+}
+
 // ---- the signal on the lapels: a button's answer
 //
 // Button two just chose a preset, or button three a brightness level. For a
@@ -1407,6 +1674,7 @@ const char* capePresetName() { return PRESETS[presetNow].name; }
 
 void capeNextPreset() {
   presetNow = (presetNow + 1) % PRESET_COUNT;
+  lookNow = &PRESETS[presetNow];
   settings.putUChar("preset", presetNow);
   startSignal(presetNow + 1, PRESET_SIGNAL_COLOUR);
 }
@@ -1425,6 +1693,7 @@ void capeChoosePreset(uint8_t number) {
   if (number < 1 || number > PRESET_COUNT) return;
   if (number - 1 != presetNow) {
     presetNow = number - 1;
+    lookNow = &PRESETS[presetNow];
     settings.putUChar("preset", presetNow);
   }
   startSignal(presetNow + 1, PRESET_SIGNAL_COLOUR);
@@ -1460,6 +1729,7 @@ void capeBegin() {
   settings.begin("cape", false);
   presetNow = settings.getUChar("preset", 0);
   if (presetNow >= PRESET_COUNT) presetNow = 0;
+  lookNow = &PRESETS[presetNow];
   // The brightness level in use then. A cape that has never been dimmed
   // starts at the ceiling.
   levelNow = settings.getUChar("level", LEVEL_COUNT - 1);
@@ -1489,11 +1759,11 @@ void capeNoteOn(uint8_t note, uint8_t velocity) {
   note &= 0x7F;
   heldVelocity[note] = velocity;
   sustainLevel[note] = 0;  // struck again: the key's own glow takes over
-  if (PRESETS[presetNow].rain) {  // no ripple: a raindrop
+  if (look().rain) {  // no ripple: a raindrop
     rainStrike(note, velocity);
     return;
   }
-  if (PRESETS[presetNow].finale) finaleKick(velocity);
+  if (look().finale) finaleKick(velocity);
   if (isOrganNote(note)) return;  // organ keys wash, they do not ripple
 
   // Reuse a finished ripple, or failing that the oldest one.
@@ -1542,6 +1812,17 @@ void capeBend(int bend) {
 void capeModulation(uint8_t value) { vibratoDepth = (value > 127 ? 127 : value) / 127.0f; }
 
 void capeBlank() { FastLED.clear(true); }
+
+bool capeDemoRunning() { return PRESETS[presetNow].demo; }
+
+void capeDemoText(char* text, size_t size) {
+  if (!PRESETS[presetNow].demo) {
+    snprintf(text, size, "not running (it is the preset called Demo)");
+    return;
+  }
+  snprintf(text, size, "scene %u of %u, %s, %lu s of %lu", demoScene + 1, DEMO_SCENE_COUNT, DEMO_SCENES[demoScene].name,
+           (unsigned long)((millis() - demoSceneStartMs) / 1000), (unsigned long)(DEMO_SCENE_MS / 1000));
+}
 
 void capePlayingText(char* text, size_t size) {
   uint8_t held = 0;
@@ -1628,9 +1909,25 @@ void capeShow(LinkState state) {
   if (state == LinkState::Connected && lastState != LinkState::Connected) connectedAtMs = now;
   lastState = state;
 
-  if (state != LinkState::Connected) {
+  // The Demo preset plays itself: start it when it is chosen, and when it is
+  // left, let go of everything it was holding.
+  const bool demo = PRESETS[presetNow].demo;
+  static bool demoWas = false;
+  if (demo != demoWas) {
+    demoWas = demo;
+    capeAllNotesOff();
+    if (demo) demoStartScene(now, 0);
+  }
+  if (demo) {
+    demoStep(now);
+  } else {
+    lookNow = &PRESETS[presetNow];
+  }
+
+  if (state != LinkState::Connected && !demo) {
     // Not connected: the hem row blinks blue while searching and holds
-    // steady while connecting. Everything else is dark.
+    // steady while connecting. Everything else is dark. (Not in the Demo
+    // preset, which is for showing the cape with no keyboard there.)
     const bool lit = state == LinkState::Connecting || (now / 500) % 2;
     fill_solid(lapelOne, LEDS_PER_LAPEL, CRGB::Black);
     fill_solid(lapelTwo, LEDS_PER_LAPEL, CRGB::Black);
@@ -1640,9 +1937,11 @@ void capeShow(LinkState state) {
     collarDark();
     if (lit) collarMarks(0, CRGB(0, 0, 120));
   } else {
-    const bool finale = PRESETS[presetNow].finale;
+    const bool finale = look().finale;
     if (!finale) finaleEnergy = 0;
-    if (PRESETS[presetNow].rain) {
+    if (look().tour) {
+      drawTour(now);
+    } else if (look().rain) {
       drawRain(now);
     } else {
       updateHueShift(now);
@@ -1658,7 +1957,9 @@ void capeShow(LinkState state) {
     // wearer can see the link is up without looking at the box.
     const uint32_t sinceConnect = now - connectedAtMs;
     const uint32_t SWEEP_MS = 600;
-    if (sinceConnect < SWEEP_MS) {
+    if (state != LinkState::Connected) {
+      // The Demo preset with no keyboard: no sweep.
+    } else if (sinceConnect < SWEEP_MS) {
       const uint8_t row = (uint8_t)(sinceConnect * (ROWS - 1) / SWEEP_MS);
       setRow(row, CRGB(0, 120, 0));
     } else if (sinceConnect < SWEEP_MS + COLLAR_SWEEP_MS) {

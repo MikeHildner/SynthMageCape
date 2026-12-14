@@ -91,8 +91,24 @@ const Look LOOK = Look::NoteNames;
 //            brighter, faster, with sparkle. Inside the same
 //            brightness ceiling. See "the Finale preset" in Cape.cpp.
 //
+//     4  "Demo"
+//            For showing the cape with no keyboard there (made for a
+//            meeting with a costume designer, Dec 2026). The cape
+//            plays itself: seven scenes of 18 seconds each, round and
+//            round. First each part lights in turn (strings, lapels,
+//            shoulders, collar); then Default is played three ways
+//            (single notes; chords and aftertouch; bend and vibrato);
+//            then Roll With The Changes, Purple Rain and Finale. The
+//            notes go in as a keyboard's would, so it shows what the
+//            cape really does. It needs no keyboard connected, and
+//            does not blink blue for the lack of one. It is in button
+//            two's round like any preset: take its line out of
+//            PRESETS to keep it off a stage. See "the Demo preset" in
+//            Cape.cpp.
+//
 // Retired: a preset taken off the list but kept in the code, so that it can
-// be had again by putting its line back in PRESETS (Cape.cpp).
+// be had again by adding it to PRESETS (Cape.cpp). The Demo preset still
+// shows it.
 //
 //        "Purple Rain" (retired 10 Dec 2026: the band does not play the song)
 //            Rain, in purples, and nothing else. Drops fall down the
@@ -205,6 +221,12 @@ void capeShow(LinkState state);
 
 // All lights out, now.
 void capeBlank();
+
+// True while the Demo preset is in use: the cape is playing itself.
+bool capeDemoRunning();
+
+// Where the Demo preset has got to, as one line of text for the status page.
+void capeDemoText(char* text, size_t size);
 
 // What the cape believes is being played right now, as one line of text for
 // the status page: the keys it takes to be held (with the first few note

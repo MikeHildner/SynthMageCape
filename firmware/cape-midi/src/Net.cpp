@@ -35,7 +35,9 @@ volatile uint32_t serialSkipped = 0;  // lines not sent to the serial port: it w
 void handleStatus() {
   char playing[160];
   capePlayingText(playing, sizeof(playing));
-  char page[1400];
+  char demo[96];
+  capeDemoText(demo, sizeof(demo));
+  char page[1500];
   snprintf(page, sizeof(page),
            "Synth Mage cape, MIDI firmware\n"
            "built        %s\n"
@@ -48,6 +50,7 @@ void handleStatus() {
            "lights       %s (button one switches them)\n"
            "preset       %u of %u: %s (button two steps to the next)\n"
            "brightness   level %u of %u: %u of 255, ceiling %u (button three: press for brighter, hold for dimmer)\n"
+           "demo         %s\n"
            "playing      %s\n"
            "midi lost    %lu messages lost inside the cape since power-on (its queue was full)\n"
            "frame rate   %u a second\n"
@@ -57,7 +60,7 @@ void handleStatus() {
            remoteRememberedCount(), remotePairingOpen() ? "open" : "shut", remoteStoredSubscriptions(),
            remoteSubscriptionRoom(), remoteForgottenForRoom(), WiFi.RSSI(),
            (unsigned long)ESP.getFreeHeap(), capeLightsOn() ? "on" : "off", capePresetNumber(), capePresetCount(),
-           capePresetName(), capeBrightnessLevel(), capeBrightnessLevelCount(), capeBrightness(), MAX_BRIGHTNESS, playing, (unsigned long)midiDroppedCount(),
+           capePresetName(), capeBrightnessLevel(), capeBrightnessLevelCount(), capeBrightness(), MAX_BRIGHTNESS, demo, playing, (unsigned long)midiDroppedCount(),
            capeFramesPerSecond(), capeLongestGapMs(),
            (unsigned long)serialSkipped);
   server.send(200, "text/plain", page);
@@ -76,6 +79,19 @@ void handleLog() {
   portEXIT_CRITICAL(&logLock);
   copy[length] = 0;
   server.send(200, "text/plain", copy);
+}
+
+// POST /preset with number=N: chooses a preset, as button two or a phone
+// would. For trying a preset from the computer, the Demo preset above all.
+void handlePreset() {
+  const long number = server.arg("number").toInt();
+  if (number < 1 || number > capePresetCount()) {
+    server.send(400, "text/plain", "Send number=1 for the first preset, and so on.\n");
+    return;
+  }
+  capeChoosePreset((uint8_t)number);
+  say("Wi-Fi: preset %u of %u, %s\n", capePresetNumber(), capePresetCount(), capePresetName());
+  server.send(200, "text/plain", String("Preset ") + capePresetNumber() + ": " + capePresetName() + "\n");
 }
 
 // Called when the whole upload has arrived.
@@ -165,6 +181,7 @@ void netLoop() {
       if (WiFi.status() == WL_CONNECTED) {
         server.on("/", HTTP_GET, handleStatus);
         server.on("/log", HTTP_GET, handleLog);
+        server.on("/preset", HTTP_POST, handlePreset);
         server.on("/update", HTTP_POST, handleUpdateDone, handleUpdateData);
         server.begin();
         wifiState = WifiState::Up;
