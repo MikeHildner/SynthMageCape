@@ -78,6 +78,7 @@ volatile bool connectRequested = false;
 volatile bool searchPaused = false;    // see forgetPhones
 volatile uint32_t clockTicks = 0;      // MIDI clock, 24 per quarter note
 volatile uint32_t droppedMessages = 0; // queue was full
+volatile uint32_t sysexMessages = 0;   // System Exclusive: counted, never queued (see onMidiMessage)
 
 BleMidiParser parser;
 
@@ -90,6 +91,14 @@ void onMidiMessage(const MidiMessage& message, void*) {
     return;
   }
   if (message.status == 0xFE) return;  // active sensing: a keep-alive, nothing to show
+  if (message.status == 0xF0) {
+    // System Exclusive: the cape has no use for it, and a keyboard can send
+    // it in bursts (the Kronos does while its settings are being changed).
+    // Queued, a burst could fill the queue and push out a key's release, and
+    // a line each filled the log. So it is only counted (reportSysex).
+    sysexMessages = sysexMessages + 1;
+    return;
+  }
   if (xQueueSend(midiQueue, &message, 0) != pdTRUE) {
     droppedMessages = droppedMessages + 1;
   }
@@ -192,6 +201,8 @@ const char* controllerName(uint8_t controller) {
     case 16: return " (ribbon)";
     case 64: return " (sustain pedal)";
     case 67: return " (soft pedal: the foot switch for the lights)";
+    case 120: return " (All Sound Off)";
+    case 123: return " (All Notes Off)";
     default: return "";
   }
 }
@@ -289,6 +300,21 @@ void reportTempo() {
 }
 
 // ---------------------------------------------------------------- main
+
+uint32_t midiDroppedCount() { return droppedMessages; }
+
+// Says how many System Exclusive messages came, at most once every two
+// seconds, so that a burst is one line of the log and not hundreds.
+void reportSysex() {
+  static uint32_t reported = 0;
+  static uint32_t lastSaidMs = 0;
+  const uint32_t count = sysexMessages;
+  const uint32_t now = millis();
+  if (count == reported || now - lastSaidMs < 2000) return;
+  say("System Exclusive: %lu messages (contents skipped)\n", (unsigned long)(count - reported));
+  reported = count;
+  lastSaidMs = now;
+}
 
 const char* linkStatusText() {
   switch (linkState) {
@@ -535,6 +561,14 @@ void loop() {
       capePedal(message.data2);
     } else if (message.type() == 0xB0 && message.data1 == LIGHTS_SWITCH_CONTROLLER) {
       lightsSwitch(message.data2);
+    } else if (message.type() == 0xB0 && message.data1 == 120) {  // All Sound Off: forget everything
+      capeAllNotesOff();
+    } else if (message.type() == 0xB0 && message.data1 >= 123) {
+      // All Notes Off (123), and the four mode messages after it, which mean
+      // the same for held keys. A keyboard's panic sends it, and some send it
+      // when they change mode. Keys the pedal is holding stay.
+      const uint8_t released = capeReleaseAllKeys();
+      if (released > 0) say("All Notes Off: the cape let go of %u keys\n", released);
     } else if (message.type() == 0xB0 && message.data1 == 1) {  // mod wheel: joystick up, vibrato
       capeModulation(message.data2);
     } else if (message.type() == 0xD0) {  // channel pressure: aftertouch
@@ -554,6 +588,7 @@ void loop() {
   }
 
   reportTempo();
+  reportSysex();
   readButtons();
   remoteLoop(linkState);
   capeShow(linkState);

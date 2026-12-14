@@ -1411,10 +1411,7 @@ void capeNextPreset() {
   startSignal(presetNow + 1, PRESET_SIGNAL_COLOUR);
 }
 
-void capeLightsToggle() {
-  lightsOn = !lightsOn;
-  applyBrightness();
-}
+void capeLightsToggle() { capeSetLights(!lightsOn); }
 
 bool capeLightsOn() { return lightsOn; }
 
@@ -1443,6 +1440,11 @@ void capeChooseBrightnessLevel(uint8_t level) {
 }
 
 void capeSetLights(bool on) {
+  // Going off also forgets everything being played. A key's release can get
+  // lost on its way here, and the cape then takes the key as held for good
+  // (10 Dec 2026: three such keys kept the lapels sparkling). Lights off and
+  // on again is the way out of that, from the pod, the foot switch or a phone.
+  if (lightsOn && !on) capeAllNotesOff();
   lightsOn = on;
   applyBrightness();
 }
@@ -1541,6 +1543,24 @@ void capeModulation(uint8_t value) { vibratoDepth = (value > 127 ? 127 : value) 
 
 void capeBlank() { FastLED.clear(true); }
 
+void capePlayingText(char* text, size_t size) {
+  uint8_t held = 0;
+  uint8_t byPedal = 0;
+  char which[40] = "";
+  size_t used = 0;
+  for (uint8_t note = 0; note < 128; note++) {
+    if (sustainLevel[note] > 0) byPedal++;
+    if (heldVelocity[note] == 0) continue;
+    held++;
+    if (held <= 6 && used < sizeof(which)) {
+      used += snprintf(which + used, sizeof(which) - used, "%s%u", held == 1 ? ": note " : ", ", note);
+    }
+  }
+  snprintf(text, size, "%u keys held%s%s; %u held by the pedal (pedal %s); joystick up %u of 127; collar %s", held,
+           which, held > 6 ? ", ..." : "", byPedal, pedalDown ? "down" : "up",
+           (unsigned)lroundf(vibratoDepth * 127), collarOpen ? "open (aftertouch)" : "closed");
+}
+
 namespace {
 uint16_t framesThisSecond = 0;
 uint16_t framesLastSecond = 0;
@@ -1567,6 +1587,16 @@ void capeChannelPressure(uint8_t value) {
   } else if (value == 0) {
     collarOpen = false;
   }
+}
+
+uint8_t capeReleaseAllKeys() {
+  uint8_t released = 0;
+  for (uint8_t note = 0; note < 128; note++) {
+    if (heldVelocity[note] == 0) continue;
+    capeNoteOff(note);
+    released++;
+  }
+  return released;
 }
 
 void capeAllNotesOff() {

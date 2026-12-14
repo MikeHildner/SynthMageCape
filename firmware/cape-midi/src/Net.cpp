@@ -33,7 +33,9 @@ portMUX_TYPE logLock = portMUX_INITIALIZER_UNLOCKED;
 volatile uint32_t serialSkipped = 0;  // lines not sent to the serial port: it was busy
 
 void handleStatus() {
-  char page[1200];
+  char playing[160];
+  capePlayingText(playing, sizeof(playing));
+  char page[1400];
   snprintf(page, sizeof(page),
            "Synth Mage cape, MIDI firmware\n"
            "built        %s\n"
@@ -46,6 +48,8 @@ void handleStatus() {
            "lights       %s (button one switches them)\n"
            "preset       %u of %u: %s (button two steps to the next)\n"
            "brightness   level %u of %u: %u of 255, ceiling %u (button three: press for brighter, hold for dimmer)\n"
+           "playing      %s\n"
+           "midi lost    %lu messages lost inside the cape since power-on (its queue was full)\n"
            "frame rate   %u a second\n"
            "longest gap  %u ms between frames, since this page was last read\n"
            "serial port  %lu lines skipped because it was busy (they are in /log)\n",
@@ -53,7 +57,7 @@ void handleStatus() {
            remoteRememberedCount(), remotePairingOpen() ? "open" : "shut", remoteStoredSubscriptions(),
            remoteSubscriptionRoom(), remoteForgottenForRoom(), WiFi.RSSI(),
            (unsigned long)ESP.getFreeHeap(), capeLightsOn() ? "on" : "off", capePresetNumber(), capePresetCount(),
-           capePresetName(), capeBrightnessLevel(), capeBrightnessLevelCount(), capeBrightness(), MAX_BRIGHTNESS,
+           capePresetName(), capeBrightnessLevel(), capeBrightnessLevelCount(), capeBrightness(), MAX_BRIGHTNESS, playing, (unsigned long)midiDroppedCount(),
            capeFramesPerSecond(), capeLongestGapMs(),
            (unsigned long)serialSkipped);
   server.send(200, "text/plain", page);

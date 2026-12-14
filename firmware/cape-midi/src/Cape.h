@@ -14,6 +14,7 @@
 // So a "row" (0 at the hem, 47 at the collar) is two LEDs: `row` and `95 - row`.
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
 
 // Brightness ceiling for everything this firmware shows, 0-255.
@@ -114,7 +115,10 @@ void capeNextPreset();
 
 // Button one: every light off, or back on as it was. Off is dark, not
 // unpowered: the cape stays connected and goes on following what is played,
-// so the lights come back in step. The rocker is still the real off switch.
+// so the lights come back in step. Going off also forgets every key and
+// pedal the cape took as held at that moment (capeAllNotesOff), so off and
+// on again clears a key whose release never arrived. The rocker is still
+// the real off switch.
 // The cape always starts with its lights on.
 void capeLightsToggle();
 bool capeLightsOn();
@@ -161,6 +165,14 @@ void capeBegin();
 // (An organ key starts a wash instead; see the presets above.)
 void capeNoteOn(uint8_t note, uint8_t velocity);
 void capeNoteOff(uint8_t note);
+
+// Every key the cape takes as held is let go, as if each had been released:
+// the sustain pedal, if down, keeps them as it would. For the MIDI message
+// All Notes Off. Returns how many keys there were.
+uint8_t capeReleaseAllKeys();
+
+// Everything being played is forgotten at once: keys, pedal, bend, vibrato,
+// aftertouch, and whatever was still moving on the lights.
 void capeAllNotesOff();
 
 // The sustain pedal moved (controller 64, 0-127). While it is down, released
@@ -193,6 +205,14 @@ void capeShow(LinkState state);
 
 // All lights out, now.
 void capeBlank();
+
+// What the cape believes is being played right now, as one line of text for
+// the status page: the keys it takes to be held (with the first few note
+// numbers; 60 is C4), the notes the sustain pedal is holding, the pedal, the
+// joystick (controller 1) and whether aftertouch has the collar open. If
+// lights move with nobody playing, this says what the cape thinks is going
+// on: a key whose release never arrived shows here as still held.
+void capePlayingText(char* text, size_t size);
 
 // How many frames went out to the LEDs in the last full second. For the
 // status page: the collar's smooth fade needs this near 200.

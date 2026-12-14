@@ -13,6 +13,8 @@
 // firmware. That matches how WLED behaved on the same network.
 #pragma once
 
+#include <stdint.h>
+
 // Prints like printf, to the serial port and to the log kept for /log.
 // Safe to call from the Bluetooth task as well as from loop().
 void say(const char* format, ...) __attribute__((format(printf, 1, 2)));
@@ -22,3 +24,8 @@ void netLoop();  // call every pass through loop()
 
 // One line describing the Bluetooth link, for the status page. Defined in main.cpp.
 const char* linkStatusText();
+
+// How many MIDI messages were lost since power-on because the queue between
+// the Bluetooth task and loop() was full. Should stay 0; a lost message can
+// be a key's release. For the status page. Defined in main.cpp.
+uint32_t midiDroppedCount();
