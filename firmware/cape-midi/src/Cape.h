@@ -217,7 +217,8 @@ void capeBend(int bend);
 
 // The mod wheel moved (controller 1, 0-127; joystick up on the Kronos, which
 // adds vibrato). The colour of everything that is lit swings to and fro,
-// six times a second, wider the further the joystick is pushed. In the
+// six times a second, wider the further the joystick is pushed. Values
+// below 8 count as at rest: a sprung joystick does not always return to 0. In the
 // Default preset it also makes everything but the collar sparkle.
 void capeModulation(uint8_t value);
 

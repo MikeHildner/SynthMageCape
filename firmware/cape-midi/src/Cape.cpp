@@ -195,7 +195,14 @@ const float VIBRATO_HUE_RANGE = 32;  // the swing either way at full joystick: a
 const float VIBRATO_HZ = 6;          // swings a second
 
 float bendShift = 0;     // from pitch bend, in hue steps (256 to a turn)
-float vibratoDepth = 0;  // 0..1, from controller 1
+// A joystick or wheel on a spring does not always come back to exactly 0.
+// On 17 Dec 2026 the Kronos left controller 1 at 4 with the joystick let go,
+// and in Default that was a sparkle every second or so with nobody playing.
+// So values below MOD_REST_BELOW count as at rest, and the depth runs from
+// there to 127.
+const uint8_t MOD_REST_BELOW = 8;
+uint8_t modulationValue = 0;  // controller 1 as it last arrived, 0-127; for the status page
+float vibratoDepth = 0;  // 0..1, from controller 1, 0 while it is at rest
 float vibratoNow = 0;    // where the swing is in this frame, in hue steps
 uint8_t steadyShift = 0; // pitch bend only: the hue shift without the swing
 uint8_t hueShift = 0;    // pitch bend plus the swing; added to every hue, wrapping round the wheel
@@ -1885,7 +1892,11 @@ void capeBend(int bend) {
   bendShift = bend * BEND_HUE_RANGE / 8192.0f;
 }
 
-void capeModulation(uint8_t value) { vibratoDepth = (value > 127 ? 127 : value) / 127.0f; }
+void capeModulation(uint8_t value) {
+  if (value > 127) value = 127;
+  modulationValue = value;
+  vibratoDepth = value < MOD_REST_BELOW ? 0.0f : (float)(value - MOD_REST_BELOW + 1) / (127 - MOD_REST_BELOW + 1);
+}
 
 void capeBlank() { FastLED.clear(true); }
 
@@ -1913,9 +1924,10 @@ void capePlayingText(char* text, size_t size) {
       used += snprintf(which + used, sizeof(which) - used, "%s%u", held == 1 ? ": note " : ", ", note);
     }
   }
-  snprintf(text, size, "%u keys held%s%s; %u held by the pedal (pedal %s); joystick up %u of 127; collar %s", held,
-           which, held > 6 ? ", ..." : "", byPedal, pedalDown ? "down" : "up",
-           (unsigned)lroundf(vibratoDepth * 127), collarOpen ? "open (aftertouch)" : "closed");
+  snprintf(text, size, "%u keys held%s%s; %u held by the pedal (pedal %s); joystick up %u of 127%s; collar %s", held,
+           which, held > 6 ? ", ..." : "", byPedal, pedalDown ? "down" : "up", modulationValue,
+           modulationValue > 0 && modulationValue < MOD_REST_BELOW ? " (taken as at rest)" : "",
+           collarOpen ? "open (aftertouch)" : "closed");
 }
 
 namespace {
@@ -1959,6 +1971,7 @@ uint8_t capeReleaseAllKeys() {
 void capeAllNotesOff() {
   bendShift = 0;
   vibratoDepth = 0;
+  modulationValue = 0;
   memset(heldVelocity, 0, sizeof(heldVelocity));
   memset(sustainLevel, 0, sizeof(sustainLevel));
   memset(organLevel, 0, sizeof(organLevel));
